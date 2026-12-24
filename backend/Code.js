@@ -1,7 +1,7 @@
 /**
  * The Match: Apps Script web app. One doPost router; rules live in core.js.
  * It lives inside its own Google Sheet and can only open that one sheet.
- * First time: run setup() once from the Apps Script editor (see docs/SETUP.md).
+ * First time: open the sheet and choose The Match > Turn on (see docs/SETUP.md).
  */
 var APP_URL = 'https://stonkeydonkey.github.io/the-match/';
 
@@ -165,10 +165,14 @@ function setup() {
 
 function inviteLink_(user) { return APP_URL + '#join=' + user + '-' + randomId_(); }
 
-/** In the sheet itself: a menu for a forgotten PIN. */
+/** Opening the sheet makes the tabs the first time, and adds a menu. */
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('The Match').addItem('New invite link for the selected person', 'newInvite').addToUi();
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('People')) setup();
+  SpreadsheetApp.getUi().createMenu('The Match').addItem('Turn on', 'turnOn').addItem('New invite link for the selected person', 'newInvite').addToUi();
 }
+
+/** The first click makes Google ask the owner for permission, which the web app needs too. */
+function turnOn() { SpreadsheetApp.getUi().alert('The Match is on.'); }
 
 /** Whoever opens the new link picks a new PIN. The old PIN works until then. */
 function newInvite() {

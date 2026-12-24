@@ -7,7 +7,7 @@ Everything lives in one Google Drive folder called **The Match**: one private sh
 
 1. `cd backend && npx clasp create-script --type sheets --title "The Match"`, restore `appsscript.json`, then
    `npx clasp push -f && npx clasp create-deployment`. Check first with `clasp show-authorized-user`.
-2. In the sheet: Extensions > Apps Script, choose `setup`, Run, and allow it. It can only open this one sheet.
+2. Open the sheet (this makes its tabs), then choose The Match > Turn on and allow it. It can only open this one sheet.
 3. In the **People** tab, put the three names. Send each person their invite link: they choose their own PIN.
    Forgot a PIN? Click their row, then The Match > New invite link.
 
