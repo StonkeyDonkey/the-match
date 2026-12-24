@@ -17,6 +17,8 @@ import Study from './screens/Study'
 import Today from './screens/Today'
 import { clearProgress, OWNER, StoreProvider, useStore, type StudyCard } from './store'
 
+const TUTORIAL = 'https://drive.google.com/file/d/1CFi9rvnENpeQHZTxbFGLENowiWMyYu8I/view'
+
 export default function App() {
   const [session, setSession] = useState<Session | null>(loadSession)
   const change = useCallback((s: Session | null) => { saveSession(s); setSession(s) }, [])
@@ -102,6 +104,8 @@ function Account({ onClose, onSignOut }: { onClose: () => void; onSignOut: () =>
       <Notify />
       <CardTiming />
       <Appearance />
+      <h3>Help</h3>
+      <a className="button soft wide" href={TUTORIAL} target="_blank" rel="noreferrer">Watch the tutorial</a>
       <h3>Account</h3>
       <button className="button soft wide" onClick={() => syncNow()}>Sync now</button>
       <button className="button soft wide" disabled={busy || unsent > 0} onClick={signOut}>Sign out</button>

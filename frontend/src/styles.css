@@ -45,6 +45,7 @@ button:active { transition-duration: .06s; }
 button:disabled { opacity: .38; cursor: default; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .button { min-height: 50px; padding: 0 24px; border-radius: 999px; font-weight: 600; background: var(--blue); color: var(--on-blue); }
+a.button { display: grid; place-items: center; text-decoration: none; }
 .button.light { background: #fff; color: #1a50c4; }
 .button.soft { background: var(--fill); color: var(--ink); }
 .button.red { background: var(--red); color: light-dark(#fff, #2b0000); }
