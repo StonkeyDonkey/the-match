@@ -1,6 +1,6 @@
 import Mascot from './Mascot'
 
-// <person id>-<mood>.svg, 200 x 240. A person without a drawing yet gets Matchy.
+// <person id>-<mood>.svg, 200 x 240. Anyone without a drawing gets Matchy.
 const files = import.meta.glob('../assets/avatars/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>
 type Mood = 'happy' | 'excited' | 'tired'
 

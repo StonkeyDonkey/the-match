@@ -1,27 +1,23 @@
-/** Matchy: the Match Day letter. Same outlined, blushing style as the avatars. */
+/** Matchy: the Match Day letter, folded into an M. The app icon (public/icons/icon.svg) is the same drawing. */
 export type Mood = 'happy' | 'cheer' | 'sleepy'
 const LINE = '#1c2f5c'
 
 export default function Mascot({ mood = 'happy', size = 120 }: { mood?: Mood; size?: number }) {
-  const s = { stroke: LINE, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
+  const s = { stroke: LINE, strokeWidth: 14, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
   return (
-    <svg className={'mascot ' + mood} width={size} height={size * 0.92} viewBox="0 0 150 138" aria-hidden="true">
-      <g {...s} className="limbs">
-        <path d="M60 116v13m30-13v13" />
-        <path d="M60 130h-8m38 0h8" strokeWidth="5" />
-        {mood === 'cheer' ? <path d="M27 66C17 58 13 48 12 36M123 66c10-8 14-18 15-30" /> : <path d="M27 76c-9 4-13 11-13 20M123 76c9 4 13 11 13 20" />}
-      </g>
-      <rect x="26" y="34" width="98" height="82" rx="17" fill="#fff" stroke={LINE} strokeWidth="3.2" />
-      <path d="M30 108l27-24M120 108 93 84" {...s} stroke="#c9dafc" />
-      <path d="M29 44c2-6 7-10 14-10h64c7 0 12 4 14 10L84 73c-5 4-13 4-18 0Z" fill="#cfe0ff" stroke={LINE} strokeWidth="3.2" strokeLinejoin="round" />
-      <path d="M75 79c-9-6-14-11-14-17 0-5 4-8 8-8 3 0 5 2 6 4 1-2 3-4 6-4 4 0 8 3 8 8 0 6-5 11-14 17Z" fill="#3b7bf6" stroke={LINE} strokeWidth="2.6" strokeLinejoin="round" />
-      <ellipse cx="45" cy="98" rx="6.5" ry="4" fill="#ff9fb0" opacity=".65" /><ellipse cx="105" cy="98" rx="6.5" ry="4" fill="#ff9fb0" opacity=".65" />
-      {mood === 'happy' ? [56, 94].map((x) => <g key={x}><ellipse cx={x} cy="90" rx="4.6" ry="5.6" fill={LINE} /><circle cx={x + 1.6} cy="87.8" r="1.8" fill="#fff" /></g>)
-        : <path d={mood === 'cheer' ? 'M50 92c2-5 9-5 11 0M89 92c2-5 9-5 11 0' : 'M50 89c2 5 9 5 11 0M89 89c2 5 9 5 11 0'} {...s} />}
-      {mood === 'cheer' ? <path d="M67 95h16c0 7-3 11-8 11s-8-4-8-11Z" fill="#ff7d92" stroke={LINE} strokeWidth="2.6" strokeLinejoin="round" />
-        : mood === 'happy' ? <path d="M69 97c2 5 10 5 12 0" {...s} strokeWidth="2.8" /> : <ellipse cx="75" cy="99" rx="3.2" ry="3.8" fill={LINE} />}
-      {mood === 'cheer' && <g strokeWidth="4" strokeLinecap="round"><path d="M42 18l-4-8" stroke="#ffc94d" /><path d="M75 20V8" stroke="#ff8fa3" /><path d="M108 18l4-8" stroke="#8fd0ff" /><circle cx="58" cy="10" r="2.5" fill="#8fd0ff" /><circle cx="93" cy="9" r="2.5" fill="#ffc94d" /></g>}
-      {mood === 'sleepy' && <g {...s} className="limbs" strokeWidth="2.8"><path d="M118 20h9l-9 10h9" /><path d="M134 6h7l-7 8h7" /></g>}
+    <svg className={'mascot ' + mood} width={size} height={size * 0.92} viewBox="-20 0 552 508" aria-hidden="true">
+      <path {...s} className="limbs" d={mood === 'cheer' ? 'M76 240C36 214 18 176 14 128M436 240c40-26 58-64 62-112' : 'M76 262c-36 14-52 42-54 78M436 262c36 14 52 42 54 78'} />
+      <path d="M72 176C72 128 116 106 154 132l86 60c10 7 22 7 32 0l86-60c38-26 82-4 82 44v210c0 30-22 52-52 52s-52-22-52-52v-2c0-10-8-16-18-16H194c-10 0-18 6-18 16v2c0 30-22 52-52 52s-52-22-52-52Z" fill="#fff" stroke={LINE} strokeWidth="16" strokeLinejoin="round" />
+      <path d="M84 403h80c-6 16-21 26-40 26s-34-10-40-26Zm264 0h80c-6 16-21 26-40 26s-34-10-40-26Z" fill="#dbe7ff" />
+      <path d="M72 200v-24C72 128 116 106 154 132l86 60c10 7 22 7 32 0l86-60c38-26 82-4 82 44v24L282 290q-26 15-52 0Z" fill="#cfe0ff" stroke={LINE} strokeWidth="14" strokeLinejoin="round" />
+      <path d="M256 175c-32-22-50-40-50-62 0-18 12-28 26-28 11 0 20 6 24 15 4-9 13-15 24-15 14 0 26 10 26 28 0 22-18 40-50 62Z" fill="#ff6f8b" stroke={LINE} strokeWidth="12" strokeLinejoin="round" />
+      <path d="M223 113c0-7 5-12 10-12" {...s} stroke="#fff" strokeWidth="9" opacity=".85" />
+      <g fill="#ff9fb0" opacity=".75"><ellipse cx="134" cy="342" rx="23" ry="14" /><ellipse cx="378" cy="342" rx="23" ry="14" /></g>
+      {mood === 'happy' ? [190, 322].map((x) => <g key={x}><ellipse cx={x} cy="318" rx="16" ry="20" fill={LINE} /><circle cx={x + 6} cy="310.5" r="6.6" fill="#fff" /><circle cx={x - 5} cy="325.5" r="3" fill="#fff" /></g>)
+        : <path d={mood === 'cheer' ? 'M172 324c5-18 31-18 36 0M304 324c5-18 31-18 36 0' : 'M172 314c5 17 31 17 36 0M304 314c5 17 31 17 36 0'} {...s} strokeWidth="12" />}
+      {mood === 'sleepy' ? <ellipse cx="256" cy="336" rx="10" ry="12" fill={LINE} /> : <path d="M237 326q19 5 38 0 -3 27-19 27t-19-27Z" fill="#ff7d92" stroke={LINE} strokeWidth="9" strokeLinejoin="round" />}
+      {mood === 'cheer' && <g strokeWidth="15" strokeLinecap="round"><path d="M128 72l-14-28" stroke="#ffc94d" /><path d="M256 48V14" stroke="#ff8fa3" /><path d="M384 72l14-28" stroke="#8fd0ff" /><circle cx="186" cy="38" r="9" fill="#8fd0ff" /><circle cx="326" cy="38" r="9" fill="#ffc94d" /></g>}
+      {mood === 'sleepy' && <path {...s} className="limbs" d="M424 52h34l-34 38h34M488 6h26l-26 30h26" strokeWidth="12" />}
     </svg>
   )
 }

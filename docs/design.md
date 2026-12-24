@@ -114,7 +114,7 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 | App | Same foundation as Couple Hub: React web app on GitHub Pages |
 | Shared data | A new Google Apps Script and Google Sheet in your account; board photos too, made small first, in a private tab |
 | Login | Each person opens a one-time invite link and picks their own PIN |
-| Look | White and blue, cute but premium. A character per person, and Matchy the letter until theirs is drawn |
+| Look | White and blue, cute but premium. A drawn character per person. Matchy, the Match Day letter folded into an M, is both the mascot and the app icon |
 | Decks | Saved in each device's browser storage |
 | Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards |
 | Look | Apple-like and premium: system type, real depth, calm colour, fluid motion |
@@ -162,4 +162,4 @@ Each phase works on real devices before the next begins.
 5. **Hub:** partners' progress, board, nudges, notifications. Built. Notifications are on at the server; each person turns them on per device. *Done when* a nudge reaches an iPhone and a Windows laptop.
 6. **Automatic reminders:** evening reminder, two-day alert, exam countdown. Built. The evening check starts once the owner clicks The Match > Turn on.
 
-Exams are at the end of 2027, so this order stands. The icon is designed at the end.
+Exams are at the end of 2027, so this order stands.
