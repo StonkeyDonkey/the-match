@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deck check</title>
+<meta name="claude:search" content="A test page that opens an Anki .apkg deck inside the browser. Pick a deck file, tick the topics to study, and flip through its cards with pictures; it also reports the deck's size and how fast it opened. White, green and pink, like a medicine box. Also: Anki deck reader, flashcard viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#101512,#eef6f1);--soft:light-dark(#54605a,#a3b5ab);--green:light-dark(#00704a,#46d79c);--on:light-dark(#fff,#04140d);--pink:light-dark(#ffd6e0,#4a1f2e);--line:light-dark(#d9e2dd,#1f3a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Schibsted Grotesk',system-ui,sans-serif;overflow-x:clip}
+header{background:var(--pink);padding:28px max(5vw,16px)}
+main{display:grid;gap:28px;padding:24px max(5vw,16px) 56px;max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;font-weight:800;margin:0 0 10px}
+h2{font-size:21px;line-height:1.2;margin:0 0 10px}
+p{margin:0 0 12px;max-width:62ch}
+.soft{color:var(--soft);font-size:15px}
+button,.pick{font:inherit;font-weight:600;min-height:48px;border:0;border-radius:10px;padding:10px 18px;background:var(--green);color:var(--on);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button.quiet{background:transparent;color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible,.pick:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+#status{min-height:1.5em;font-weight:600;margin:14px 0 0}
+#card{width:100%;height:46vh;min-height:300px;border:2px solid var(--line);border-radius:14px;background:#fff;display:block}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+#study div.row{flex-wrap:nowrap}.row #flip{flex:1;padding-inline:8px}
+ul{list-style:none;margin:0;padding:0}ul ul{padding-left:22px}
+li{border-top:1px solid var(--line)}
+li label{display:flex;gap:12px;align-items:center;min-height:46px;padding:6px 0;cursor:pointer}
+li label span{flex:1;overflow-wrap:anywhere}li label b{font-weight:600;color:var(--soft)}
+li input,.row input{width:22px;height:22px;accent-color:var(--green);flex:none}
+summary{color:var(--green);font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;margin:0 0 14px}dt{color:var(--soft)}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}#study{grid-column:2;grid-row:1/3}}
+</style></head><body>
+<header>
+  <h1>Deck check</h1>
+  <p>Choose an Anki deck file. It opens inside this page and is never uploaded.</p>
+  <label class="pick">Choose a deck (.apkg)<input id="file" type="file"></label>
+  <p id="status" role="status"></p>
+</header>
+<main id="main" hidden>
+  <section id="study"><h2 id="count"></h2>
+    <iframe id="card" title="Flashcard" sandbox="allow-same-origin"></iframe>
+    <div class="row"><button id="prev" class="quiet">Back</button><button id="flip">Show answer</button><button id="next" class="quiet">Next</button></div>
+    <label class="row soft"><input type="checkbox" id="own">Use the deck's own styling</label>
+  </section>
+  <section><h2>What are you studying?</h2>
+    <div class="row" style="margin:0 0 12px"><button id="byDeck">By deck</button><button id="byTag" class="quiet">By tag</button></div>
+    <ul id="topics"></ul>
+  </section>
+  <section><h2>Test results</h2><dl id="report"></dl><button id="copy" class="quiet">Copy results</button></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/fzstd@0.1.1/umd/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm-inline.js"></script>
+<script src="deck.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id), mb = (n) => (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB'
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+let deck, chosen = new Set(), list = [], at = 0, back = false, urls = [], turn = 0, report = []
+// Long names from decks: "#04_Cardiology" reads as "04 Cardiology".
+const nice = (s) => s.replace(/^[#^$!*]+/, '').replaceAll('_', ' ')
+const say = (s) => { $('status').textContent = s; return new Promise((r) => setTimeout(r, 30)) }
+
+$('file').onchange = async (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  const t = performance.now()
+  try {
+    deck?.close(); deck = null; $('main').hidden = true
+    if (!self.fzstd || !self.initSqlJs) throw new Error('The page did not finish loading. Check the connection and reload.')
+    const SQL = await initSqlJs()
+    deck = await Deck.open(file, SQL, (s) => say(s + '...'))
+    const opened = performance.now() - t
+    $('main').hidden = false
+    chosen = new Set(); mode('byDeck'); study()
+    await say('Checking pictures...')
+    const names = [...deck.media.keys()].filter((n) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(n)), step = Math.max(1, Math.floor(names.length / 12))
+    let good = 0, tried = 0; const t2 = performance.now()
+    for (let i = 0; i < names.length && tried < 12; i += step) {
+      tried++
+      const url = URL.createObjectURL(await deck.picture(names[i])), img = new Image()
+      good += await new Promise((r) => { img.onload = () => r(1); img.onerror = () => r(0); img.src = url })
+      URL.revokeObjectURL(url)
+    }
+    const est = await navigator.storage?.estimate?.().catch(() => null)
+    report = [
+      ['Deck file', mb(file.size)], ['Cards', deck.cards.length.toLocaleString()], ['Pictures and sounds', deck.media.size.toLocaleString()],
+      ['Time to open', (opened / 1000).toFixed(1) + ' s'], ['Cards unpacked', mb(deck.dbSize)],
+      ['Pictures that opened', `${good} of ${tried} tried`], ['Time per picture', tried ? Math.round((performance.now() - t2) / tried) + ' ms' : 'none'],
+      ['Notes with sound', deck.withSound], ['Picture-cover cards', deck.occlusion],
+      ['Room this browser allows', est?.quota ? mb(est.quota) : 'not reported'],
+    ]
+    $('report').innerHTML = report.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')
+    await say('Opened ' + file.name)
+  } catch (err) { await say(err.message || 'Could not open this deck') }
+}
+
+function mode(m) {
+  for (const id of ['byDeck', 'byTag']) $(id).className = id === m ? '' : 'quiet'
+  chosen.clear(); $('topics').replaceChildren(...branch(deck[m]))
+}
+$('byDeck').onclick = () => { mode('byDeck'); study() }
+$('byTag').onclick = () => { mode('byTag'); study() }
+
+// Sub-topics are drawn only when opened: big decks have thousands.
+function branch(node) {
+  return [...node.kids.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).map((kid) => {
+    const li = document.createElement('li')
+    li.innerHTML = `<label><input type="checkbox"><span>${esc(nice(kid.name))}</span><b>${kid.cards.length.toLocaleString()}</b></label>`
+    li.querySelector('input').onchange = (e) => { e.target.checked ? chosen.add(kid) : chosen.delete(kid); study() }
+    if (kid.kids.size) {
+      const d = document.createElement('details'), ul = document.createElement('ul')
+      d.innerHTML = `<summary>${kid.kids.size} smaller topics</summary>`; d.append(ul); li.append(d)
+      d.ontoggle = () => { if (d.open && !ul.children.length) ul.append(...branch(kid)) }
+    }
+    return li
+  })
+}
+
+function study() {
+  list = chosen.size ? [...new Set([...chosen].flatMap((n) => n.cards))] : deck.cards.map((_, k) => k)
+  at = 0; back = false; draw()
+}
+async function draw() {
+  const mine = ++turn
+  $('count').textContent = `Card ${(at + 1).toLocaleString()} of ${list.length.toLocaleString()}` + (chosen.size ? '' : ' (all topics)')
+  $('flip').textContent = back ? 'Hide answer' : 'Show answer'
+  $('prev').disabled = at === 0; $('next').disabled = at === list.length - 1
+  const c = deck.card(list[at])
+  // A parsed copy never runs scripts or loads anything; pictures are filled in from the deck file.
+  const doc = new DOMParser().parseFromString(back ? c.back : c.front, 'text/html')
+  doc.querySelectorAll('script,style,link,meta,base').forEach((x) => x.remove())
+  const fresh = []
+  for (const img of doc.images) {
+    let name = img.getAttribute('src') || ''
+    try { name = decodeURIComponent(name) } catch { /* a name with a plain % in it */ }
+    const blob = await deck.picture(name)
+    if (mine !== turn) { fresh.forEach(URL.revokeObjectURL); return }
+    if (blob) { const u = URL.createObjectURL(blob); fresh.push(u); img.src = u } else { img.removeAttribute('src'); img.alt = 'Picture not in the deck file' }
+  }
+  const look = $('own').checked ? c.css : 'body{font:19px/1.5 -apple-system,system-ui,sans-serif;color:#101512;background:#fff;text-align:center;padding:22px 18px}.cloze{font-weight:700;color:#00704a}hr{border:0;border-top:1px solid #d9e2dd}'
+  $('card').srcdoc = `<meta name="viewport" content="width=device-width"><style>body{margin:0;overflow-wrap:anywhere}${look.replaceAll('</', '<\\/')} img{max-width:100%;height:auto}</style><body class="card">${doc.body.innerHTML}`
+  $('card').onload = () => { urls.forEach(URL.revokeObjectURL); urls = fresh }
+}
+$('flip').onclick = () => { back = !back; draw() }
+$('next').onclick = () => { if (at < list.length - 1) { at++; back = false; draw() } }
+$('prev').onclick = () => { if (at) { at--; back = false; draw() } }
+$('own').onchange = draw
+$('copy').onclick = async () => {
+  const text = report.map((r) => r.join(': ')).join('\n') + '\n' + navigator.userAgent
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied' } catch { $('copy').textContent = 'Could not copy' }
+}
+// Self-test on opening: can this browser run the card database and show a picture inside a card?
+;(async () => {
+  try {
+    const SQL = await initSqlJs(), db = new SQL.Database()
+    if (db.exec('select 1')[0].values[0][0] !== 1) throw new Error('database')
+    db.close()
+    const dot = document.createElement('canvas'); dot.width = dot.height = 7
+    const url = URL.createObjectURL(await new Promise((r) => dot.toBlob(r)))
+    const f = document.createElement('iframe'); f.sandbox = 'allow-same-origin'; f.hidden = true
+    f.srcdoc = `<img src="${url}">`
+    const loaded = new Promise((r) => { f.onload = r }); document.body.append(f); await loaded
+    const w = f.contentDocument.images[0].naturalWidth
+    f.remove(); URL.revokeObjectURL(url)
+    if (w !== 7) throw new Error('pictures')
+    if (!$('status').textContent) say('Ready: this browser can open decks.')
+  } catch (e) { if (!$('status').textContent) say('This browser failed the self-test: ' + e.message) }
+})()
+}
+</script></body></html>

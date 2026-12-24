@@ -1,0 +1,28 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mock-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "backend/tests/mockServer.js"
+      ],
+      "port": 8788
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "8792",
+        "--strictPort"
+      ],
+      "port": 8792
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "the-match",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Simple Anki-deck flashcards and a study hub for three",
+  "scripts": {
+    "test": "node frontend/src/deck/deck.test.ts && node frontend/src/schedule.test.ts && node backend/tests/router.test.js"
+  }
+}

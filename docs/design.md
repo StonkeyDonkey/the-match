@@ -1,0 +1,154 @@
+# The Match: design
+
+Approved 24 December 2026, with the changes to name, look and pictures made that day.
+Lines marked **(my call)** were my choices, shown to you before approval.
+
+## Why
+
+Three friends are preparing for USMLE Step 1. Flashcards matter, but Anki's screens, add-ons and vocabulary take too much effort. The app keeps what works in Anki, removes what has to be learned, and lets the three of you plan together and notice when someone slips.
+
+**It works if:** all three do their cards on most days without anyone explaining how, and a missed day is noticed by a partner.
+
+**It fails if:** it needs a tutorial, loses anyone's progress, or feels like Anki with new colours.
+
+## What it does
+
+### 1. Add a deck
+- Tap **Add deck** and choose an APKG file, on iPhone or laptop. Both the newer and older Anki formats work.
+- The deck stays on that device and works offline. Each person adds it once per device.
+- Everyone starts fresh. Progress already inside a deck file is ignored. **(my call)**
+- **A card is never shown without its pictures.** This is non-negotiable.
+  - Ticking a system saves that system's pictures on the device, and only that system's.
+  - A later tick needs the deck file again, unless you chose **Keep every picture** (offered when the whole deck fits).
+  - A system stays "waiting for pictures" and its cards are held back until every picture is saved and checked.
+  - After unticking a system, "Free up space" in the deck removes its pictures. Its progress stays.
+  - A picture the deck only links to on a website is shown when online, and the card says so when offline.
+  - A picture that is missing from the deck file itself is reported when the deck is added.
+- Adding a newer version of the same deck keeps your progress.
+
+### 2. Choose what you're studying
+
+```
+What are you studying?
+[x] Endocrine            1,240 cards
+[x] Pharmacology           588 cards
+    [x] Autonomic drugs    298
+    [ ] Toxicities         136
+[ ] Renal                  910 cards
+
+New cards a day:  [ 40 ]
+Suggested: 38, to finish Endocrine by 20 January
+```
+
+(Card numbers for Endocrine and Renal are invented.)
+
+- Ticking a system adds its cards a few each day. Unticking pauses them and keeps their progress.
+- Topics come from the deck's own folders. Decks organised by tags, as AnKing is, use the First Aid tags.
+
+### 3. Study
+
+```
+Endocrine                      23 left
+
+   Which drug causes ...?
+   [...]
+
+   [ Show answer ]
+
+ Forgot     Hard      Got it    Easy
+ 10 min    15 min     2 days   8 days
+```
+
+- Each button shows when the card will return. Those are real first-answer times from the test.
+- A menu on each card has **Pause this card**, **Skip until tomorrow** and **Undo**.
+- **Cards you keep missing** is a list of cards forgotten several times, for extra practice.
+- No card waits longer than 60 days, so cards keep returning before the exam. **(my call)**
+- The day changes at 4 am, so late-night study counts for the day before. **(my call)**
+
+### 4. Plan
+- Each person picks First Aid 2026 blocks (6 general subjects, 10 systems) with a start date and a deadline.
+- The app spreads the block's topics across the days, skipping your rest days. You can move any topic.
+- You tick topics off. A block shows as on track or "2 days behind".
+- One calendar shows everyone's plan, with a switch for each person.
+- Starting a block offers to tick its matching cards. You confirm the match, which is made by topic name, not page number, because decks cite older editions.
+
+### 5. Hub
+
+```
+Today
+You         42 of 60 cards    Endocrine: on track
+Partner A   60 of 60 cards    Renal: 1 day ahead
+Partner B    0 of 55 cards    Cardio: 2 days behind   [ Nudge ]
+```
+
+- A board for posts and photos, with comments and reactions, as in Couple Hub.
+- **Nudge** sends a ready-made or typed message to that person's phone and laptop.
+- Notifications for nudges, posts and comments.
+- Partners see your plan and your daily card totals. They never see which cards you got wrong. **(my call)**
+
+### 6. Automatic reminders
+- An evening reminder to you if today's cards or topics aren't done.
+- After two missed days, your partners are told, so they can nudge you. **(my call)**
+- A countdown to each person's exam.
+
+## What it won't do
+Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHub updates. Cards that hide parts of a picture come later, if your decks use them.
+
+## Limits it must respect
+- Free: no paid servers, stores or services.
+- iPhones for all three; one Mac, two Windows laptops (Chrome or Edge).
+- On iPhone it must be added to the Home Screen, for notifications and storage.
+- The code is public on GitHub. Decks, First Aid text, PINs and personal data never go there.
+- Fully separate from Couple Hub: its own code, sheet and logins.
+
+## How it's built
+
+| Part | Choice |
+|---|---|
+| App | Same foundation as Couple Hub: React web app on GitHub Pages |
+| Shared data | A new Google Apps Script and Google Sheet in your account; board photos in a private Drive folder |
+| Login | A PIN per person, as in Couple Hub |
+| Decks | Saved in each device's browser storage |
+| Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards |
+| Look | Apple-like and premium: system type, real depth, calm colour, fluid motion |
+| Icon | Last step. Match Day idea: the "Congratulations, you have matched" email, or a big M with "match" below |
+
+**Progress is a list of answers, not a list of due dates.** Each device records "this card, this button, this time" and sends new answers in batches. Due dates are worked out from the list. So a phone and a laptop used offline on the same day can be combined without losing anything. In a test, 8,000 answers split across two devices gave identical due dates, worked out in 0.02 seconds.
+
+- Cards are recognised by Anki's own permanent id, so a newer deck version keeps progress.
+- Answers save on the device first and stay queued until the server confirms them.
+- Undo, pause and skip are entries in the same list, so they sync the same way and nothing is deleted.
+- The server returns only answers newer than the device has, never the whole history each time.
+- Only the owner can read their answers. Partners receive daily totals.
+- Deck contents are untrusted: scripts inside cards never run.
+- First Aid topic names and pages live in the private sheet, after you check one block.
+
+## Ways considered
+
+| | Good | Bad |
+|---|---|---|
+| **Decks on each device (chosen by you)** | Free, offline, simple | Import once per device |
+| One shared upload to Google Drive | One import | Slow and fragile for multi-gigabyte decks |
+| Improve Anki with add-ons | Nothing to build | Keeps the clutter you want to leave, and add-ons don't run on iPhone |
+
+## What's proven and what isn't
+
+| Question | Answer so far |
+|---|---|
+| Can a web page read a real deck? | Yes: 588 cards, 159 pictures |
+| Does it work on your iPhone? | Yes: opened in 0.2 seconds |
+| Can it handle AnKing's number of cards? | Yes on the Mac, with a 35,000-card stand-in. Not tried on iPhone |
+| Can an iPhone hold AnKing's pictures? | Unknown for a whole deck. If not, pictures are saved per system, and none are skipped |
+| Windows laptops, sound, older deck format | Not tested yet |
+
+## Phases
+Each phase works on real devices before the next begins.
+
+1. **Deck test:** done, except a real AnKing file.
+2. **Flashcards:** your login, add deck, tick systems, study with a fixed 20 new cards a day, offline, progress backup. *Done when* you study the pharmacology deck on iPhone and Mac for three days with matching progress, and it opens on one Windows laptop.
+3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. *Done when* a real AnKing file works on one iPhone.
+4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. *Done when* each of you has a real plan in it.
+5. **Hub:** partners' progress, board, nudges, notifications. *Done when* a nudge reaches an iPhone and a Windows laptop.
+6. **Automatic reminders:** evening reminder, two-day alert, exam countdown.
+
+Exams are at the end of 2027, so this order stands. The icon is designed at the end.
