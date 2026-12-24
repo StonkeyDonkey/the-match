@@ -47,6 +47,32 @@ for (const bad of [[[1, 'x', 10]], [['1', 'x', 1]], [[1, '', 1]], [[1, 'x', 0]],
 assert.equal(sync(a, 0, Array(100).fill([1, 'x'.repeat(900), 8])).error, 'too_big');
 
 assert.ok(sync(b, 0, [[1, 'new-per-day', 10, 0], [2, 'new-per-day', 10, 40]]).ok, 'new cards a day');
+// Plans: seen by all three, written only under one's own name.
+const plan = (token, planAfter, list, more) => gs.post({ action: 'sync', token, after: 1e9, planAfter, plan: list, device: 'x', ...more });
+const pe = [[5, 'block:Endocrine', [20457, 20470]], [6, 'done:Endocrine::a', [1]], [7, 'rest', []], [8, 'move:Endocrine::a', null]];
+r = plan(a, 0, pe, { user: '2' }).data.plan;
+assert.deepEqual([r.rows[0][0], JSON.parse(r.rows[0][1]), r.last], ['1', pe, 2]);
+assert.deepEqual(plan(b, 0, [[9, 'rest', [5]]]).data.plan.rows.map((x) => x[0]), ['1', '2'], 'a partner sees both');
+assert.equal(plan(b, 3).data.plan.rows.length, 0);
+assert.equal(sync(a, 0).data.plan, undefined, 'an older app still syncs');
+for (const bad of [[[1, 'x', [1]]], [[1, 'rest:', [1]]], [[1, 'done:', [1]]], [[1, 'rest', 5]], [[1, 'rest', [1.5]]], [[1, 'rest', ['a']]], [[1, 'rest', [-1]]], [[1, 'rest', [1, 2, 3, 4, 5, 6, 7, 8]]], [[1, 'rest', { a: 1 }]], [[1, 'done:' + 'x'.repeat(300), null]], [[0, 'rest', null]], 'text', [null]])
+  assert.equal(plan(a, 0, bad).error, 'bad_input', JSON.stringify(bad).slice(0, 40));
+const before = gs._sheets['Study 1']._rows.length;
+assert.equal(plan(a, 0, [[1, 'x', null]], { events: [[1, 'x', 3]] }).error, 'bad_input');
+assert.equal(gs._sheets['Study 1']._rows.length, before, 'nothing is half saved, so nothing is saved twice');
+
+// First Aid topics come from the sheet, and my changes there are kept.
+assert.equal(gs.post({ action: 'outline', token: a }).error, 'not_configured');
+gs.FIRST_AID = { Endocrine: ['Insulin', 'Glucagon', 'Insulin'], Renal: [] };
+gs.setup();
+gs._sheets['First Aid'].getRange(3, 1).setValue('Glucagon and friends');
+gs.FIRST_AID.Renal = ['Nephron'];
+gs.setup();
+assert.equal(gs.post({ action: 'outline' }).error, 'unauthorized');
+const o = gs.post({ action: 'outline', token: a }).data;
+assert.deepEqual(o.blocks, [{ name: 'Endocrine', topics: ['Insulin', 'Glucagon and friends'] }, { name: 'Renal', topics: ['Nephron'] }]);
+assert.deepEqual(o.people.map((p) => p.id), ['1', '2', '3']);
+
 for (let i = 0; i < 700; i++) sync(a, 1e9, [[i + 1, 'k', 3]]);
 let after = 0, got = 0, trips = 0;
 do { r = sync(a, after).data; after = r.last; got += r.events.length; trips++; } while (r.more);

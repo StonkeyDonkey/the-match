@@ -4,6 +4,8 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   more: 'M5 12h.01M12 12h.01M19 12h.01', check: 'm5 12.5 4.5 4.5L19 7.5', dash: 'M6 12h12', next: 'm9 5 7 7-7 7', back: 'm15 5-7 7 7 7',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0', picture: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm-2 12 5-5 5 5 3-3 5 5M15.5 9h.01',
+  plan: 'M4 21V4m0 1h13l-2.5 4L17 13H4',
+  moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z',
   share: 'M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1',
 }
 export type IconName = keyof typeof PATHS

@@ -4,6 +4,7 @@ import Icon, { type IconName } from './components/Icon'
 import Sheet from './components/Sheet'
 import Library from './screens/Library'
 import Login from './screens/Login'
+import Plan from './screens/Plan'
 import Study from './screens/Study'
 import Today from './screens/Today'
 import { clearProgress, OWNER, StoreProvider, useStore, type StudyCard } from './store'
@@ -15,7 +16,7 @@ export default function App() {
   const signIn = async (s: Session) => {
     const owner = localStorage.getItem(OWNER)
     if (owner && owner !== s.user) {
-      if (!confirm('Someone else’s progress is still on this device. Any of their answers that haven’t synced will be lost. Continue?')) return
+      if (!confirm('Someone else’s progress is still on this device. Anything of theirs that hasn’t synced will be lost. Continue?')) return
       await clearProgress()
     }
     localStorage.setItem(OWNER, s.user)
@@ -25,8 +26,8 @@ export default function App() {
   return <StoreProvider key={session?.token} session={session} onSignedOut={signedOut}><Shell onSignOut={signedOut} /></StoreProvider>
 }
 
-type Tab = 'today' | 'library'
-const TABS: [Tab, string, IconName][] = [['today', 'Today', 'today'], ['library', 'Library', 'library']]
+type Tab = 'today' | 'plan' | 'library'
+const TABS: [Tab, string, IconName][] = [['today', 'Today', 'today'], ['plan', 'Plan', 'plan'], ['library', 'Library', 'library']]
 
 function Shell({ onSignOut }: { onSignOut: () => void }) {
   const { loaded, toast } = useStore()
@@ -40,7 +41,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div className="app">
       <main inert={!!studying}>
-        {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onAccount={() => setAccount(true)} /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
+        {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onPlan={() => go('plan')} onAccount={() => setAccount(true)} /> : tab === 'plan' ? <Plan /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
       </main>
       <nav className="tabs" inert={!!studying}>
         {TABS.map(([id, name, icon]) => <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span></button>)}
@@ -67,7 +68,7 @@ function Account({ onClose, onSignOut }: { onClose: () => void; onSignOut: () =>
   }
   return (
     <Sheet title={session.name} onClose={onClose}>
-      <p className="muted">{unsent ? `${unsent} ${unsent === 1 ? 'answer hasn’t' : 'answers haven’t'} synced yet. ` : 'Everything is synced. '}{syncProblem === 'offline' ? 'You’re offline.' : ''}</p>
+      <p className="muted">{unsent ? `${unsent} ${unsent === 1 ? 'change hasn’t' : 'changes haven’t'} synced yet. ` : 'Everything is synced. '}{syncProblem === 'offline' ? 'You’re offline.' : ''}</p>
       <button className="button soft wide" onClick={() => syncNow()}>Sync now</button>
       <button className="button soft wide" disabled={busy || unsent > 0} onClick={signOut}>Sign out</button>
       {unsent > 0 && <p className="muted small">You can sign out once everything is synced.</p>}

@@ -5,6 +5,7 @@ import { chosenCards } from './chosen'
 import { idbAddEvents, idbAll, idbClear, idbDeleteMany, idbGet, idbSet } from './db'
 import { cardReady, loadDecks, loadSaved, removeDeck, removePictures, runJob, stillNeeded, type Deck } from './deck/library'
 import type { Step } from './deck/apkg'
+import { Plans, type Outline, type PlanEv } from './plan'
 import { Code, eventId, Progress, type Ev } from './schedule'
 
 export type StudyCard = { key: string; deck: Deck; k: number; topic: string }
@@ -24,6 +25,10 @@ type Store = {
   /** Cards of ticked topics held back until their pictures are here. */
   waiting: number
   record: (key: string, code: number, ref?: number) => Ev
+  plans: Plans
+  /** First Aid blocks and their topics, and who is who; null until the server has sent them once. */
+  outline: Outline | null
+  recordPlan: (changes: [key: string, value: number[] | null][]) => void
   addDeck: (file: File, on: (s: Step) => void) => Promise<string>
   deleteDeck: (id: string) => Promise<void>
   /** Saves pictures for the ticked topics (or all). Give the file again if the app was closed since. */
@@ -61,7 +66,11 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
   const [syncProblem, setSyncProblem] = useState('')
   const [toast, setToast] = useState('')
   const [progress] = useState(() => new Progress())
+  const [plans] = useState(() => new Plans())
+  const [outline, setOutline] = useState<Outline | null>(null)
   const unsent = useRef(new Map<string, Ev>())
+  const planUnsent = useRef(new Map<string, PlanEv>())
+  const planAfter = useRef(0)
   const after = useRef(0)
   const lastTime = useRef(0)
   const files = useRef(new Map<string, File>())
@@ -80,19 +89,27 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
     return syncing.current ||= (async () => {
       try {
         for (;;) {
-          const batch: Ev[] = []
-          let room = 40_000 // the server stores one batch in one cell
-          for (const e of unsent.current.values()) { room -= JSON.stringify(e).length + 1; if (room < 0 || batch.length === 500) break; batch.push(e) }
-          const r = await api.sync(session.token, after.current, batch)
+          const batch = firstOf(unsent.current), planBatch = firstOf(planUnsent.current)
+          const r = await api.sync(session.token, after.current, batch, planAfter.current, planBatch)
           const sent = batch.map(eventId)
           await idbDeleteMany('unsent', sent)
           sent.forEach((id) => unsent.current.delete(id))
           const news = progress.add(r.events.flatMap((s) => JSON.parse(s) as Ev[]))
           await idbAddEvents(news.map((e) => [eventId(e), e]), false)
           await idbSet('kv', 'after', after.current = r.last)
-          if (news.length) bump((v) => v + 1)
-          setUnsentCount(unsent.current.size)
-          if (!r.more && !unsent.current.size) break
+          const planSent = planBatch.map((e) => planId(session.user, e))
+          await idbDeleteMany('planUnsent', planSent)
+          planSent.forEach((id) => planUnsent.current.delete(id))
+          let planNews = 0
+          for (const [user, text] of r.plan.rows) {
+            const changed = plans.add(user, JSON.parse(text) as PlanEv[])
+            planNews += changed.length
+            await idbAddEvents(changed.map((e) => [planId(user, e), [user, e]]), false, 'plan')
+          }
+          await idbSet('kv', 'planAfter', planAfter.current = r.plan.last)
+          if (news.length || planNews) bump((v) => v + 1)
+          setUnsentCount(unsent.current.size + planUnsent.current.size)
+          if (!r.more && !r.plan.more && !unsent.current.size && !planUnsent.current.size) break
         }
         setSyncProblem('')
       } catch (e) {
@@ -100,28 +117,49 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
         else setSyncProblem(e instanceof ApiError && e.message === 'offline' ? 'offline' : 'failed')
       } finally { syncing.current = null }
     })()
-  }, [session, progress, onSignedOut])
+  }, [session, progress, plans, onSignedOut])
 
   const record = useCallback((key: string, code: number, ref?: number): Ev => {
     lastTime.current = Math.max(Date.now(), lastTime.current + 1) // two taps never share a time
     const e: Ev = ref === undefined ? [lastTime.current, key, code] : [lastTime.current, key, code, ref]
     progress.add([e])
     unsent.current.set(eventId(e), e)
-    setUnsentCount(unsent.current.size)
+    setUnsentCount(unsent.current.size + planUnsent.current.size)
     bump((v) => v + 1)
     idbAddEvents([[eventId(e), e]], true).catch(() => say('This device couldn’t save that answer. Free some space.'))
     return e
   }, [progress, say])
 
+  const recordPlan = useCallback((changes: [key: string, value: number[] | null][]) => {
+    if (!session || !changes.length) return
+    const t = lastTime.current = Math.max(Date.now(), lastTime.current + 1)
+    const list = changes.map(([key, value]): PlanEv => [t, key, value])
+    plans.add(session.user, list)
+    list.forEach((e) => planUnsent.current.set(planId(session.user, e), e))
+    setUnsentCount(unsent.current.size + planUnsent.current.size)
+    bump((v) => v + 1)
+    idbAddEvents(list.map((e) => [planId(session.user, e), [session.user, e]]), true, 'plan').catch(() => say('This device couldn’t save that change. Free some space.'))
+  }, [session, plans, say])
+
+  useEffect(() => { // the topic list changes rarely, so once per start is enough
+    let gone = false
+    idbGet<Outline>('kv', 'outline').then((o) => { if (o && !gone) setOutline((now) => now || o) }, () => {})
+    if (session && API_URL) api.outline(session.token).then((o) => { if (!gone) { setOutline(o); idbSet('kv', 'outline', o).catch(() => {}) } }, () => {})
+    return () => { gone = true }
+  }, [session])
+
   useEffect(() => {
     let gone = false
-    Promise.all([loadDecks(), idbAll<Ev>('events'), idbAll<Ev>('unsent'), idbGet<number>('kv', 'after')]).then(([d, events, waiting, seen]) => {
+    Promise.all([loadDecks(), idbAll<Ev>('events'), idbAll<Ev>('unsent'), idbGet<number>('kv', 'after'), idbAll<[string, PlanEv]>('plan'), idbAll<[string, PlanEv]>('planUnsent'), idbGet<number>('kv', 'planAfter')]).then(([d, events, waiting, seen, plan, planWaiting, planSeen]) => {
       if (gone) return
       progress.add(events)
       waiting.forEach((e) => unsent.current.set(eventId(e), e))
+      plan.forEach(([user, e]) => plans.add(user, [e]))
+      planWaiting.forEach(([user, e]) => { if (user === session?.user) planUnsent.current.set(planId(user, e), e) })
       after.current = seen || 0
-      lastTime.current = events.reduce((m, e) => Math.max(m, e[0]), 1)
-      setDecks(d); setUnsentCount(waiting.length); setLoaded(true); bump((v) => v + 1)
+      planAfter.current = planSeen || 0
+      lastTime.current = plan.reduce((m, [user, e]) => (user === session?.user ? Math.max(m, e[0]) : m), events.reduce((m, e) => Math.max(m, e[0]), 1))
+      setDecks(d); setUnsentCount(waiting.length + planWaiting.length); setLoaded(true); bump((v) => v + 1)
       syncNow()
     }, () => { if (!gone) { setLoaded(true); say('This browser won’t let the app store anything. Turn off private browsing.') } })
     const tick = setInterval(() => { if (document.visibilityState === 'visible') syncNow() }, 30_000)
@@ -129,7 +167,7 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
     document.addEventListener('visibilitychange', now)
     window.addEventListener('online', now)
     return () => { gone = true; clearInterval(tick); document.removeEventListener('visibilitychange', now); window.removeEventListener('online', now) }
-  }, [progress, say, syncNow])
+  }, [progress, plans, session, say, syncNow])
 
   // ---------- decks ----------
   const addDeck = useCallback(async (file: File, on: (s: Step) => void) => {
@@ -201,10 +239,19 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
   }, [decks, chosen])
 
   const value: Store = {
-    session, loaded, decks, progress, version, cards, chosen, waiting, record, addDeck, deleteDeck, savePictures,
+    session, loaded, decks, progress, version, cards, chosen, waiting, record, plans, outline, recordPlan, addDeck, deleteDeck, savePictures,
     hasFile: (id) => files.current.has(id), freeSpace, saving, unsent: unsentCount, syncProblem, syncNow, toast, say,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+const planId = (user: string, e: PlanEv) => `${user}|${e[0]}|${e[1]}`
+/** As many as fit in one request: the server stores a batch in one cell. */
+function firstOf<T>(waiting: Map<string, T>): T[] {
+  const batch: T[] = []
+  let room = 40_000
+  for (const e of waiting.values()) { room -= JSON.stringify(e).length + 1; if (room < 0 || batch.length === 500) break; batch.push(e) }
+  return batch
 }
 
 /** Whose progress is on this device, so two people's answers never mix. */
@@ -212,7 +259,7 @@ export const OWNER = 'thematch.owner'
 
 /** Forget this person's progress on this device (it stays on the server). Decks stay. */
 export async function clearProgress() {
-  await Promise.all([idbClear('events'), idbClear('unsent'), idbClear('kv')])
+  await Promise.all([idbClear('events'), idbClear('unsent'), idbClear('kv'), idbClear('plan'), idbClear('planUnsent')])
   localStorage.removeItem(OWNER)
 }
 export { Code }

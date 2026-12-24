@@ -10,14 +10,15 @@ function fakeSheet(name) {
     getDataRange: () => sheet.getRange(1, 1, rows.length, Math.max(1, ...rows.map((r) => r.length))),
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => rows[r - 1 + i]?.[c - 1 + j] ?? '')),
-      setValue(v) { rows[r - 1][c - 1] = plain(v); },
+      setValue(v) { (rows[r - 1] ||= [])[c - 1] = plain(v); },
+      setValues(vs) { vs.forEach((row, i) => row.forEach((v, j) => { (rows[r - 1 + i] ||= [])[c - 1 + j] = plain(v); })); },
     }),
     _rows: rows,
   };
   return sheet;
 }
 
-function createContext() {
+function createContext(files = []) {
   const sheets = {}, props = {}, cache = {};
   const ss = {
     getId: () => 'sheet1', getUrl: () => 'https://example/sheet1', getSheetByName: (n) => sheets[n] || null,
@@ -36,7 +37,7 @@ function createContext() {
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: (text) => ({ text, setMimeType() { return this; } }) },
   };
   vm.createContext(ctx);
-  for (const f of ['core.js', 'Code.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
+  for (const f of ['core.js', 'Code.js', ...files]) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
   ctx.post = (body) => {
     vm.runInContext('spreadsheet__ = null', ctx); // every request starts fresh
     return JSON.parse(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text);

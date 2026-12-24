@@ -27,6 +27,7 @@ function route_(req) {
   switch (req.action) {
     case 'logout': return logout_(req);
     case 'sync': return sync_(user, req);
+    case 'outline': return outline_();
     default: throw apiErr('unknown_action');
   }
 }
@@ -36,15 +37,37 @@ function route_(req) {
  * A person can only ever reach their own tab: the tab comes from the login, never from the request.
  */
 function sync_(user, req) {
-  var after = Math.max(1, Math.floor(Number(req.after)) || 1); // row 1 is the header
   var cell = req.events && req.events.length ? packEvents(req.events) : null;
-  var sheet = sheet_('Study ' + user);
-  if (cell) withLock_(function () { sheet.appendRow([nowIso_(), String(req.device || '').slice(0, 40), cell]); });
-  var end = sheet.getLastRow();
+  var planCell = req.plan && req.plan.length ? packPlan(req.plan) : null; // both checked before either is saved
+  var study = sheet_('Study ' + user), plan = req.planAfter === undefined ? null : sheet_('Plan'); // a missing tab stops here, before anything is saved
+  var device = String(req.device || '').replace(/^[=+@-]+/, '').slice(0, 40);
+  if (cell) withLock_(function () { study.appendRow([nowIso_(), device, cell]); });
+  var page = page_(study, req.after, 3, 1);
+  var out = { events: page.rows.map(function (r) { return String(r[0]); }), last: page.last, more: page.more };
+  if (!plan) return out;
+  // Plans are for all three to see. Whose it is comes from the login.
+  if (planCell) withLock_(function () { plan.appendRow([nowIso_(), device, "'" + user, planCell]); });
+  page = page_(plan, req.planAfter, 3, 2);
+  out.plan = { rows: page.rows.map(function (r) { return [String(r[0]).replace(/^'/, ''), String(r[1])]; }), last: page.last, more: page.more };
+  return out;
+}
+
+/** The rows after the one a phone has already seen, in parts. */
+function page_(sheet, seen, column, width) {
+  var after = Math.max(1, Math.floor(Number(seen)) || 1), end = sheet.getLastRow(); // row 1 is the header
   if (after > end) after = 1; // the sheet was replaced: send everything again
   var last = Math.min(end, after + PAGE_ROWS);
-  var values = last > after ? sheet.getRange(after + 1, 3, last - after, 1).getValues() : [];
-  return { events: values.map(function (r) { return String(r[0]); }), last: last, more: last < end };
+  return { rows: last > after ? sheet.getRange(after + 1, column, last - after, width).getValues() : [], last: last, more: last < end };
+}
+
+/** The First Aid tab: one column per block, its topics below the name. */
+function outline_() {
+  var rows = sheet_('First Aid').getDataRange().getValues();
+  return { people: names_(), blocks: rows[0].map(function (name, c) {
+    var seen = {};
+    return { name: String(name).trim(), topics: rows.slice(1).map(function (r) { return String(r[c]).trim(); })
+      .filter(function (t) { return t && !seen['_' + t] && (seen['_' + t] = true); }) };
+  }).filter(function (b) { return b.name; }) };
 }
 
 // ---------- people and login ----------
@@ -150,8 +173,9 @@ function sha256_(text) {
 /** Makes the tabs and the invite links. Safe to run again: it only adds what is missing. */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var tabs = { People: ['id', 'name', 'invite link (works once)'], Sessions: ['tokenHash', 'user', 'device', 'since', 'signedOut'] };
+  var tabs = { People: ['id', 'name', 'invite link (works once)'], Sessions: ['tokenHash', 'user', 'device', 'since', 'signedOut'], Plan: ['savedAt', 'device', 'user', 'plan'] };
   USERS.forEach(function (u) { tabs['Study ' + u] = ['savedAt', 'device', 'events']; });
+  var isNew = !ss.getSheetByName('People');
   Object.keys(tabs).forEach(function (name) {
     if (ss.getSheetByName(name)) return;
     var sheet = ss.insertSheet(name);
@@ -160,14 +184,28 @@ function setup() {
     if (name === 'People') USERS.forEach(function (u) { sheet.appendRow([u, 'Friend ' + u, inviteLink_(u)]); });
   });
   var blank = ss.getSheetByName('Sheet1');
-  if (blank) ss.deleteSheet(blank);
+  if (blank && isNew) ss.deleteSheet(blank);
+  fillFirstAid_(ss);
+}
+
+/** Puts the topic lists of firstaid.js (not on GitHub) in the First Aid tab. A column that has topics is never touched. */
+function fillFirstAid_(ss) {
+  if (typeof FIRST_AID === 'undefined') return;
+  var sheet = ss.getSheetByName('First Aid'), names = Object.keys(FIRST_AID);
+  if (!sheet) { sheet = ss.insertSheet('First Aid'); sheet.appendRow(names); sheet.setFrozenRows(1); }
+  var rows = sheet.getDataRange().getValues();
+  names.forEach(function (name) {
+    var c = rows[0].indexOf(name), list = FIRST_AID[name];
+    if (c < 0 || !list.length || rows.slice(1).some(function (r) { return r[c]; })) return;
+    sheet.getRange(2, c + 1, list.length, 1).setValues(list.map(function (t) { return [t]; }));
+  });
 }
 
 function inviteLink_(user) { return APP_URL + '#join=' + user + '-' + randomId_(); }
 
-/** Opening the sheet makes the tabs the first time, and adds a menu. */
+/** Opening the sheet adds whatever tabs are missing, and a menu. */
 function onOpen() {
-  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('People')) setup();
+  setup();
   SpreadsheetApp.getUi().createMenu('The Match').addItem('Turn on', 'turnOn').addItem('New invite link for the selected person', 'newInvite').addToUi();
 }
 

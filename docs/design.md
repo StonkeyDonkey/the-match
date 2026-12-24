@@ -69,9 +69,11 @@ Endocrine                      23 left
 ### 4. Plan
 - Each person picks First Aid 2026 blocks (6 general subjects, 10 systems) with a start date and a deadline.
 - The app spreads the block's topics across the days, skipping your rest days. You can move any topic.
+- Changing the dates or rest days shares out what is left again, which also replaces topics you moved by hand. **(my call)**
 - You tick topics off. A block shows as on track or "2 days behind".
 - One calendar shows everyone's plan, with a switch for each person.
 - Starting a block offers to tick its matching cards. You confirm the match, which is made by topic name, not page number, because decks cite older editions.
+- "New cards a day" suggests the number that shows you all of a block's cards by its deadline.
 
 ### 5. Hub
 
@@ -121,9 +123,10 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 - Answers save on the device first and stay queued until the server confirms them.
 - Undo, pause and skip are entries in the same list, so they sync the same way and nothing is deleted.
 - The server returns only answers newer than the device has, never the whole history each time.
-- Only the owner can read their answers. Partners receive daily totals.
+- Only the owner can read their answers. Partners receive daily totals (these come with the hub).
+- Plans are small settings (a block's dates, a topic done, a topic moved) in one shared tab. The newest value of each wins. Everyone can read all plans, and write only their own.
 - Deck contents are untrusted: scripts inside cards never run.
-- First Aid topic names and pages live in the private sheet, after you check one block.
+- First Aid topic names and pages live in the private sheet's "First Aid" tab, one column per block, taken from your 2026 book. You can correct them there, but renaming a topic after ticking it starts it unticked.
 
 ## Ways considered
 
@@ -148,8 +151,8 @@ Each phase works on real devices before the next begins.
 
 1. **Deck test:** done, except a real AnKing file.
 2. **Flashcards:** your login, add deck, tick systems, study with a fixed 20 new cards a day, offline, progress backup. *Done when* you study the pharmacology deck on iPhone and Mac for three days with matching progress, and it opens on one Windows laptop.
-3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. Built. A number suggested from a deadline comes with the planner. *Done when* a real AnKing file works on one iPhone.
-4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. *Done when* each of you has a real plan in it.
+3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. Built. *Done when* a real AnKing file works on one iPhone.
+4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. Built, with the topics of all 16 blocks. *Done when* each of you has a real plan in it.
 5. **Hub:** partners' progress, board, nudges, notifications. *Done when* a nudge reaches an iPhone and a Windows laptop.
 6. **Automatic reminders:** evening reminder, two-day alert, exam countdown.
 

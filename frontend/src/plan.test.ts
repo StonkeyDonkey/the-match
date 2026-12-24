@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import { matching } from './match.ts'
+import { fromIso, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
+import { dayOf } from './schedule.ts'
+
+const day = fromIso('2027-01-04') // a Monday
+assert.equal(weekday(day), 1)
+assert.equal(toIso(day), '2027-01-04')
+assert.equal(dayOf(new Date('2027-01-04T10:00').getTime()), day, 'the same day numbers as the cards')
+
+// Even spreading, in order, never on a rest day.
+assert.deepEqual(spread(4, day, day + 1, []).map((d) => d - day), [0, 0, 1, 1])
+assert.deepEqual(spread(3, day, day + 8, []).map((d) => d - day), [0, 3, 6])
+const month = spread(40, day, day + 29, [5, 6])
+assert.ok(month.every((d) => ![5, 6].includes(weekday(d))))
+const perDay = [...month.reduce((m, d) => m.set(d, (m.get(d) || 0) + 1), new Map<number, number>()).values()]
+assert.ok(Math.max(...perDay) - Math.min(...perDay) <= 1)
+assert.deepEqual(spread(2, day + 4, day + 4, [5]), [day + 4, day + 4], 'only rest days: they are used anyway')
+assert.deepEqual(spread(0, day, day + 3, []), [])
+
+const outline = [{ name: 'Endocrine', topics: ['a', 'b', 'c', 'd', 'e', 'f'] }, { name: 'Renal', topics: ['x'] }]
+const make = (...e: PlanEv[]) => { const p = new Plans(); p.add('1', e); return p }
+const block: PlanEv = [1, 'block:Endocrine', [day, day + 5]] // one topic a day
+const done = (...t: string[]): PlanEv[] => t.map((x, i) => [10 + i, 'done:Endocrine::' + x, [1]])
+const say = (today: number, ...e: PlanEv[]) => status(make(block, ...e).blocks('1', outline, today)[0], today)
+assert.equal(say(day - 1), 'Starts January 4')
+assert.equal(say(day), 'On track')
+assert.equal(say(day + 2), '2 days behind')
+assert.equal(say(day + 2, ...done('a')), '1 day behind')
+assert.equal(say(day + 2, ...done('a', 'b')), 'On track', 'today still to do')
+assert.equal(say(day + 2, ...done('a', 'b', 'c', 'd', 'e')), '2 days ahead')
+assert.equal(say(day + 6, ...done('a')), 'Deadline passed')
+assert.equal(say(day + 6, ...done('a', 'b', 'c', 'd', 'e', 'f')), 'Finished')
+
+// Behind, then spread again: done ones stay, the rest starts today.
+let p = make(block, ...done('a'))
+let b = p.blocks('1', outline, day + 3)[0]
+p.add('1', replan(b.items, day + 3, day + 5, []).map(([k, v]) => [50, k, v]))
+b = p.blocks('1', outline, day + 3)[0]
+assert.deepEqual(b.items.map((i) => [i.topic, i.day - day]), [['a', 0], ['b', 3], ['c', 3], ['d', 4], ['e', 4], ['f', 5]])
+assert.equal(status(b, day + 3), 'On track')
+
+// Phone and laptop, any order and twice: the newest value wins. People stay apart. Removing works.
+const one: PlanEv[] = [block, [5, 'rest', [5]], [7, 'done:Endocrine::a', [1]]], two: PlanEv[] = [[6, 'rest', [6]], [8, 'done:Endocrine::a', null]]
+const see = (...parts: PlanEv[][]) => { const x = new Plans(); parts.forEach((l) => x.add('1', l)); return JSON.stringify([x.rest('1'), x.blocks('1', outline, day)]) }
+assert.equal(see(one, two), see(two, one, two))
+assert.deepEqual(make(...one, ...two).rest('1'), [6])
+assert.deepEqual(make(...one).blocks('2', outline, day), [])
+assert.deepEqual(make(block, [9, 'block:Endocrine', null]).blocks('1', outline, day), [])
+
+// Cards that belong to a block.
+const t = (name: string, ...kids: any[]) => ({ path: name, name, cards: new Uint32Array(), kids })
+const names = (deck: string, topics: any[], block: string) => matching(deck, topics, block).map((m) => m.topic.name)
+const anking = [t('Cardiovascular', t('Pathology')), t('Endocrine'), t('Pathology'), t('Neurology and Special Senses')]
+assert.deepEqual([names('AnKing', anking, 'Endocrine'), names('AnKing', anking, 'Pathology'), names('AnKing', anking, 'Renal')], [['Endocrine'], ['Pathology'], []])
+assert.deepEqual(names('Pharmacology', [t('Autonomic Drugs'), t('Miscellaneous')], 'Pharmacology'), ['Autonomic Drugs', 'Miscellaneous'], 'the whole deck is the block')
+assert.deepEqual(names('Mine', [t('First half', t('Cardio 1'), t('GI'))], 'Cardiovascular'), ['Cardio 1'])
+
+// The suggested number, checked by playing the days out with even sharing.
+const unseen = new Map([['A', 100], ['B', 30], ['C', 400]])
+const n = suggestPerDay(unseen, new Set(['A', 'B']), 20)!
+const plays = (perDay: number) => { const left = new Map(unseen); for (let i = 0; i < 20 * perDay; i++) { const open = [...left].filter(([, v]) => v > 0).sort((x, y) => (unseen.get(x[0])! - x[1]) - (unseen.get(y[0])! - y[1])); if (open[0]) left.set(open[0][0], open[0][1] - 1) } return left.get('A')! + left.get('B')! }
+assert.deepEqual([n, plays(n), plays(n - 1) > 0], [12, 0, true])
+assert.equal(suggestPerDay(unseen, new Set(['Z']), 20), null)
+console.log('plan tests passed')

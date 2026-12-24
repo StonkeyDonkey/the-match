@@ -45,4 +45,19 @@ function packEvents(list) {
   return text;
 }
 
+/** Plan settings from a phone: [time, key, whole numbers or null]. Partners see these, so only known kinds pass. */
+function packPlan(list) {
+  if (!Array.isArray(list) || list.length > MAX_EVENTS) throw apiErr('bad_input');
+  var whole = function (n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n; };
+  list.forEach(function (e) {
+    var ok = Array.isArray(e) && e.length === 3 && whole(e[0]) && e[0] > 0 &&
+      typeof e[1] === 'string' && e[1].length <= 300 && /^(rest$|(block|done|move):.)/.test(e[1]) &&
+      (e[2] === null || (Array.isArray(e[2]) && e[2].length <= 7 && e[2].every(function (n) { return whole(n) && n >= 0 && n < 1e6; })));
+    if (!ok) throw apiErr('bad_input');
+  });
+  var text = JSON.stringify(list);
+  if (text.length > MAX_CELL) throw apiErr('too_big');
+  return text;
+}
+
 if (typeof module !== 'undefined') module.exports = { packEvents: packEvents, recordWrongPin: recordWrongPin, isLocked: isLocked, MAX_CELL: MAX_CELL };

@@ -4,6 +4,8 @@ dist/
 .clasprc.json
 .env
 .DS_Store
+# First Aid topic names stay in the private sheet.
+backend/firstaid.js
 # Decks are copyrighted and private: never in this public repo.
 *.apkg
 *.colpkg

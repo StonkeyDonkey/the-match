@@ -6,14 +6,16 @@ import Icon from '../components/Icon'
 import Mascot from '../components/Mascot'
 import { cardReady } from '../deck/library'
 import Sheet from '../components/Sheet'
-import { buildQueue, Code, daysToStart, keepsMissing, misses, NEW_KEY } from '../schedule'
+import { buildQueue, Code, dayOf, daysToStart, keepsMissing, misses, NEW_KEY } from '../schedule'
+import { matching } from '../match'
+import { sayDay, status, suggestPerDay } from '../plan'
 import { useStore, type StudyCard } from '../store'
 
 const ios = /iPhone|iPad/.test(navigator.userAgent)
 const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
-export default function Today({ onStudy, onLibrary, onAccount }: { onStudy: (practice?: StudyCard[]) => void; onLibrary: (deck?: string) => void; onAccount: () => void }) {
-  const { decks, cards, chosen, waiting, progress, version, saving, unsent, syncProblem, session } = useStore()
+export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStudy: (practice?: StudyCard[]) => void; onLibrary: (deck?: string) => void; onPlan: () => void; onAccount: () => void }) {
+  const { decks, cards, chosen, waiting, progress, version, saving, unsent, syncProblem, session, plans, outline } = useStore()
   const [now, setNow] = useState(Date.now)
   const [sheet, setSheet] = useState<'' | 'new' | 'missing'>('')
   useEffect(() => {
@@ -36,6 +38,9 @@ export default function Today({ onStudy, onLibrary, onAccount }: { onStudy: (pra
   const missing = useMemo(() => [...new Map(cards.filter((c) => keepsMissing(progress.state(c.key))).map((c) => [c.key, c])).values()], [cards, progress, version])
   // Ticked cards not seen yet, with or without their pictures.
   const unseen = useMemo(() => decks.reduce((n, d) => { for (const k of chosen.get(d.id)!) { const s = progress.state(d.keys[k]); if (!s.card && !s.paused) n++ } return n }, 0), [decks, chosen, progress, version])
+
+  const today = dayOf(now)
+  const plan = useMemo(() => (session && outline ? plans.blocks(session.user, outline.blocks, today).filter((b) => b.start <= today && b.done < b.items.length) : []), [plans, session, outline, today, version])
 
   const deckWaiting = waiting ? decks.find((d) => [...chosen.get(d.id)!].some((k) => !cardReady(d, k))) : undefined
   const share = done + q.left ? done / (done + q.left) : 0
@@ -95,6 +100,20 @@ export default function Today({ onStudy, onLibrary, onAccount }: { onStudy: (pra
         </button>
       )}
 
+      {plan.length > 0 && <>
+        <h3>Your plan</h3>
+        <section className="list">
+          {plan.map((b) => {
+            const n = b.items.filter((i) => !i.done && i.day <= today).length
+            return (
+              <button key={b.name} className="topic-row" onClick={onPlan}>
+                <span><strong>{b.name}</strong><small>{n ? `${n} ${n === 1 ? 'topic' : 'topics'} to read today` : 'Nothing left to read today'}</small></span>
+                <small className={b.behind || today > b.end ? 'pill late' : 'pill'}>{status(b, today)}</small>
+              </button>
+            )
+          })}
+        </section>
+      </>}
       {topics.length > 0 && <>
         <h3>Studying now</h3>
         <section className="list">
@@ -143,13 +162,28 @@ function finish(unseen: number, perDay: number, started: number, now: number): s
 }
 
 function NewCards({ unseen, started, now, onClose }: { unseen: number; started: number; now: number; onClose: () => void }) {
-  const { progress, record } = useStore()
+  const { progress, record, plans, outline, session, decks, cards } = useStore()
   const [n, setN] = useState(progress.newPerDay)
+  // The block with the nearest deadline that still has unseen cards.
+  const advice = useMemo(() => {
+    if (!session || !outline) return null
+    const today = dayOf(now), left = new Map<string, number>()
+    for (const c of cards) if (!progress.state(c.key).card) left.set(c.topic, (left.get(c.topic) || 0) + 1)
+    for (const b of plans.blocks(session.user, outline.blocks, today).filter((b) => b.end >= today).sort((a, b) => a.end - b.end)) {
+      const own = new Set(decks.flatMap((d) => matching(d.name, d.topics, b.name).map((m) => m.top.name)))
+      const need = suggestPerDay(left, own, b.end - Math.max(today, b.start) + 1)
+      if (need) return { block: b.name, end: b.end, n: Math.ceil(need / 5) * 5 }
+    }
+    return null
+  }, [])
   return (
     <Sheet title="New cards a day" onClose={onClose}>
       <p className="amount">{n}</p>
       <input type="range" min={0} max={200} step={5} value={n} aria-label="New cards a day" onChange={(e) => setN(Number(e.target.value))} />
       <p className="muted centre">{finish(unseen, n, started, now)}. {n ? 'They’re shared evenly between your ticked topics. Cards you’ve already seen come on top.' : ''}</p>
+      {advice && (advice.n > 200
+        ? <p className="advice">Your {advice.block} cards would need more than 200 new cards a day to be done by {sayDay(advice.end)}. Move the deadline, or tick fewer topics.</p>
+        : <button className="option advice" onClick={() => setN(advice.n)}><strong>Suggested: {advice.n} a day</strong><small>To see all your {advice.block} cards by your deadline, {sayDay(advice.end)}</small></button>)}
       <button className="button wide" onClick={() => { if (n !== progress.newPerDay) record(NEW_KEY, Code.newPerDay, n); onClose() }}>Save</button>
     </Sheet>
   )

@@ -1,3 +1,4 @@
+import type { Outline, PlanEv } from './plan'
 import type { Ev } from './schedule'
 
 // The Apps Script address (ends in /exec); the only thing the app knows about the server.
@@ -30,5 +31,7 @@ export const api = {
   login: (user: string, pin: string) => call<{ token: string }>({ action: 'login', user, pin, device: device() }),
   join: (user: string, code: string, pin: string) => call<{ token: string }>({ action: 'join', user, code, pin, device: device() }),
   logout: (token: string) => call<null>({ action: 'logout', token }),
-  sync: (token: string, after: number, events: Ev[]) => call<{ events: string[]; last: number; more: boolean }>({ action: 'sync', token, after, events, device: device() }),
+  sync: (token: string, after: number, events: Ev[], planAfter: number, plan: PlanEv[]) =>
+    call<{ events: string[]; last: number; more: boolean; plan: { rows: [user: string, list: string][]; last: number; more: boolean } }>({ action: 'sync', token, after, events, planAfter, plan, device: device() }),
+  outline: (token: string) => call<Outline>({ action: 'outline', token }),
 }
