@@ -7,7 +7,7 @@ import Mascot, { Title } from '../components/Mascot'
 import { useDayTotal } from '../dayTotal'
 import { cardReady } from '../deck/library'
 import Sheet from '../components/Sheet'
-import { buildQueue, Code, dayOf, daysToStart, keepsMissing, misses, NEW_KEY } from '../schedule'
+import { buildQueue, Code, dayOf, daysToStart, editToday, keepsMissing, misses, NEW_KEY } from '../schedule'
 import { matching } from '../match'
 import { countdown, sayDay, status, suggestPerDay } from '../plan'
 import { useStore, type StudyCard } from '../store'
@@ -18,13 +18,15 @@ const installed = matchMedia('(display-mode: standalone)').matches || (navigator
 export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStudy: (practice?: StudyCard[]) => void; onLibrary: (deck?: string) => void; onPlan: () => void; onAccount: () => void }) {
   const { decks, cards, chosen, waiting, progress, version, saving, unsent, syncProblem, session, plans, outline } = useStore()
   const [now, setNow] = useState(Date.now)
-  const [sheet, setSheet] = useState<'' | 'new' | 'missing'>('')
+  const [sheet, setSheet] = useState<'' | 'today' | 'new' | 'missing'>('')
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 20_000), seen = () => setNow(Date.now())
     document.addEventListener('visibilitychange', seen)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen) }
   }, [])
   const q = useMemo(() => buildQueue(progress, cards, now), [progress, cards, now, version])
+  const full = useMemo(() => buildQueue(progress, cards, now, true), [progress, cards, now, version])
+  const postponed = full.left - q.left
   const done = useMemo(() => progress.answeredOn(now), [progress, now, version])
 
   // How far along each ticked topic is.
@@ -80,6 +82,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
         </section>
       ) : (
         <section className={cards.length && q.left ? 'hero' : 'hero words'}>
+          {full.left > 0 && <button className="edit" onClick={() => setSheet('today')} aria-label="Edit today’s cards">Edit</button>}
           {!cards.length ? <>
             <Mascot mood={waiting ? 'sleepy' : 'happy'} size={130} />
             <h2>{waiting ? 'Almost ready' : 'What are you studying?'}</h2>
@@ -89,14 +92,14 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
             <Mascot mood={q.next ? 'happy' : 'sleepy'} size={118} />
             <p className="big">{q.left}</p>
             <p className="big-label">{q.left === 1 ? 'card left today' : 'cards left today'}</p>
-            <ul className="kinds"><li><b>{q.fresh}</b> new</li><li><b>{q.review}</b> seen before</li></ul>
+            <ul className="kinds"><li><b>{q.fresh}</b> new</li><li><b>{q.review}</b> seen before</li>{postponed > 0 && <li><b>{postponed}</b> postponed</li>}</ul>
             {done > 0 && <div className="bar" role="img" aria-label={`${Math.round(share * 100)}% done`}><i style={{ transform: `scaleX(${share})` }} /></div>}
             {q.next ? <button className="button light wide" onClick={() => onStudy()}>{done ? 'Continue' : 'Start'}</button>
               : <p className="wait">Next card in {Math.max(1, Math.ceil((q.waitUntil! - now) / 6e4))} min</p>}
           </> : <>
             <Buddy user={session?.user} mood="excited" size={130} />
             <h2>Done for today!</h2>
-            <p>{done ? `You answered ${done} ${done === 1 ? 'card' : 'cards'}. ` : ''}{progress.newPerDay && unseen ? 'New cards arrive at 4 am.' : 'See you tomorrow.'}</p>
+            <p>{done ? `You answered ${done} ${done === 1 ? 'card' : 'cards'}. ` : ''}{postponed > 0 ? `${postponed} postponed. ` : ''}{progress.newPerDay && unseen ? 'New cards arrive at 4 am.' : 'See you tomorrow.'}</p>
           </>}
         </section>
       )}
@@ -136,7 +139,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
         </section>
         <section className="list extras">
           <button className="topic-row" onClick={() => setSheet('new')}>
-            <span><strong>New cards a day</strong><small>{finish(unseen, progress.newPerDay, progress.startedOn(now), now)}</small></span>
+            <span><strong>New cards a day</strong><small>{finish(unseen, progress.newPerDay, progress.newPerDay - Math.max(0, progress.newOn(now) - progress.startedOn(now)), now)}</small></span>
             <b>{progress.newPerDay}</b><Icon name="next" size={18} />
           </button>
           {missing.length > 0 && (
@@ -148,6 +151,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
         </section>
       </>}
       </div></div>
+      {sheet === 'today' && <EditToday fresh={q.fresh} review={q.review} maxFresh={full.fresh} maxReview={full.review} onClose={() => setSheet('')} />}
       {sheet === 'new' && <NewCards unseen={unseen} started={progress.startedOn(now)} now={now} onClose={() => setSheet('')} />}
       {sheet === 'missing' && missing.length > 0 && (
         <Sheet title="Cards you keep missing" onClose={() => setSheet('')}>
@@ -170,6 +174,28 @@ function finish(unseen: number, perDay: number, started: number, now: number): s
   const d = new Date(now)
   d.setDate(d.getDate() + days)
   return `You’ll have seen every ticked card by ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: d.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric' })}`
+}
+
+function EditToday({ fresh, review, maxFresh, maxReview, onClose }: { fresh: number; review: number; maxFresh: number; maxReview: number; onClose: () => void }) {
+  const { progress, cards, record } = useStore()
+  const tell = useDayTotal()
+  const [n, setN] = useState(fresh)
+  const [r, setR] = useState(review)
+  const later = maxReview - r
+  function save() {
+    const now = Date.now(), changes = editToday(progress, cards, now, n, r)
+    changes.forEach(([key, code]) => record(key, code))
+    if (changes.length) tell(progress.answeredOn(now), buildQueue(progress, cards, now).left, true)
+    onClose()
+  }
+  return (
+    <Sheet title="Today’s cards" onClose={onClose}>
+      <label className="slide"><span>New <b>{n}</b></span><input type="range" min={0} max={maxFresh} value={n} disabled={!maxFresh} onChange={(e) => setN(Number(e.target.value))} /></label>
+      <label className="slide"><span>Seen before <b>{r}</b></span><input type="range" min={0} max={maxReview} value={r} disabled={!maxReview} onChange={(e) => setR(Number(e.target.value))} /></label>
+      <p className="muted centre">{later ? `${later} seen before ${later === 1 ? 'moves' : 'move'} to tomorrow. ${r ? 'The ones that have waited longest stay. ' : ''}` : ''}{n < maxFresh ? `${maxFresh - n} new will come another day. ` : ''}This only changes today.</p>
+      <button className="button wide" onClick={save}>Save</button>
+    </Sheet>
+  )
 }
 
 function NewCards({ unseen, started, now, onClose }: { unseen: number; started: number; now: number; onClose: () => void }) {

@@ -76,6 +76,11 @@ button:disabled { opacity: .38; cursor: default; }
 .hero .big-label { font-size: 1.25rem; font-weight: 600; color: #fff; margin: 6px 0 2px; }
 .kinds { list-style: none; margin: 12px 0 0; padding: 0; color: #fff; font-size: 1.05rem; font-weight: 600; }
 .kinds b { display: inline-block; min-width: 1.6em; font: 700 1.35rem var(--round); font-variant-numeric: tabular-nums; }
+.hero .edit { position: absolute; top: 18px; right: 18px; z-index: 1; padding: 0 18px; border-radius: 99px; background: rgb(255 255 255 / .18); color: #fff; font: 600 1rem var(--round); }
+.hero .edit:active { opacity: .6; }
+.slide { display: block; margin-top: 10px; font-weight: 600; }
+.slide span { display: flex; justify-content: space-between; align-items: baseline; }
+.slide b { font: 700 1.8rem var(--round); color: var(--blue); font-variant-numeric: tabular-nums; }
 .hero .button { margin-top: 22px; }
 .hero .wait { margin-top: 20px; font-weight: 600; color: #fff; }
 /* The character stands on the card's edge, clear of the words. */

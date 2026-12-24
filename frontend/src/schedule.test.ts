@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chosenCards } from './chosen.ts'
-import { buildQueue, choices, Code, waitKey, dayOf, daysToStart, keepsMissing, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
+import { buildQueue, choices, Code, waitKey, dayOf, daysToStart, editToday, keepsMissing, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
 
 const at = (s: string) => new Date(s).getTime() // local time, like the phone's own clock
 const MIN = 6e4, DAY = 864e5
@@ -92,6 +92,27 @@ p.add([[start + 9, 'c2', Code.resume]])
 assert.deepEqual(keys(start + DAY), ['c2', 'c3', 'c4'])
 p.add([[start + 10, 'c2', Code.pause], [start + 11, 'c2', Code.undo, start + 10]])
 assert.equal(p.state('c2').paused, false, 'a pause can be undone')
+
+// Editing today: postpone some of it, change your mind, and tomorrow is a normal day again.
+n = new Progress()
+n.add(cards.slice(0, 10).map((c, i) => [start - 3 * DAY + i, c.key, Code.got] as Ev))
+let clock = start
+const edit = (fresh: number, review: number, now = clock) => { n.add(editToday(n, cards, now, fresh, review).map(([k, c]) => [++clock, k, c] as Ev)); return left(clock) }
+const left = (now: number, full = false) => { const q = buildQueue(n, cards, now, full); return [q.fresh, q.review] }
+assert.deepEqual(left(start), [20, 10])
+assert.deepEqual(edit(20, 4), [20, 4], 'only the seen-before ones')
+assert.deepEqual(buildQueue(n, cards, clock).due.map((c) => c.key), ['c0', 'c1', 'c2', 'c3'], 'the longest waiting stay')
+assert.deepEqual(left(clock, true), [20, 10], 'the day before it was edited')
+assert.deepEqual(edit(5, 7), [5, 7], 'some brought back')
+n.add([[++clock, 'c10', Code.easy]])
+assert.deepEqual(left(clock), [4, 7], 'a new card answered uses up the smaller number')
+assert.equal(editToday(n, cards, clock, 4, 7).length, 0, 'nothing changed, nothing recorded')
+assert.deepEqual(edit(0, 0), [0, 0])
+assert.deepEqual(left(start + DAY), [20, 10], 'all back tomorrow')
+assert.deepEqual(edit(19, 10), [19, 10], 'or everything back today')
+edit(3, 10)
+n.add([[++clock, NEW_KEY, Code.newPerDay, 30]])
+assert.deepEqual(left(clock), [29, 10], 'a daily number chosen later wins')
 
 // Ticks: the latest one wins, whatever order they arrive in.
 p.add([[200, 'A::B', Code.untick], [100, 'A::B', Code.tick]])
