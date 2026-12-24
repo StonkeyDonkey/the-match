@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, API_URL, loadSession, saveSession, type Session } from './api'
 import Icon, { type IconName } from './components/Icon'
 import Notify from './components/Notify'
+import { Appearance, CardTiming } from './components/Settings'
 import Sheet from './components/Sheet'
 import Library from './screens/Library'
 import { news, SEEN } from './hub'
@@ -95,6 +96,9 @@ function Account({ onClose, onSignOut }: { onClose: () => void; onSignOut: () =>
     <Sheet title={session.name} onClose={onClose}>
       <p className="muted">{unsent ? `${unsent} ${unsent === 1 ? 'change hasn’t' : 'changes haven’t'} synced yet. ` : 'Everything is synced. '}{syncProblem === 'offline' ? 'You’re offline.' : ''}</p>
       <Notify />
+      <CardTiming />
+      <Appearance />
+      <h3>Account</h3>
       <button className="button soft wide" onClick={() => syncNow()}>Sync now</button>
       <button className="button soft wide" disabled={busy || unsent > 0} onClick={signOut}>Sign out</button>
       {unsent > 0 && <p className="muted small">You can sign out once everything is synced.</p>}

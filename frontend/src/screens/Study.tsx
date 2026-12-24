@@ -68,7 +68,7 @@ export default function Study({ practice, onClose }: { practice?: StudyCard[]; o
   }, [card])
 
   const shown = ready && ready.card.key === key ? ready : null
-  const options = useMemo(() => (card ? choices(progress.state(card.key), now) : []), [key, now, version])
+  const options = useMemo(() => (card ? choices(progress, card.key, now) : []), [key, now, version])
 
   function act(code: number) {
     if (!card) return

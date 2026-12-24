@@ -1,19 +1,43 @@
 // Progress is a list of small events; when a card comes back is always worked out from that list.
 // So a phone and a laptop that were both offline can simply join their lists.
-import { createEmptyCard, fsrs, State, type Card, type Grade } from 'ts-fsrs'
+import { createEmptyCard, default_w, fsrs, State, type Card, type Grade } from 'ts-fsrs'
 
-export const Code = { undo: 0, forgot: 1, hard: 2, got: 3, easy: 4, pause: 5, resume: 6, skip: 7, tick: 8, untick: 9, newPerDay: 10 } as const
+export const Code = { undo: 0, forgot: 1, hard: 2, got: 3, easy: 4, pause: 5, resume: 6, skip: 7, tick: 8, untick: 9, newPerDay: 10, wait: 11 } as const
 export const eventId = (e: Ev) => `${e[0]}|${e[1]}|${e[2]}`
-/** [time in ms, card key (or topic path for ticks), code, for undo: the time of the undone event, for newPerDay: the number] */
+/** [time in ms, card key (or topic path for ticks), code, for undo: the time of the undone event, for newPerDay and wait: the number] */
 export type Ev = [t: number, key: string, code: number, ref?: number]
 
 export const NEW_PER_DAY = 20 // until someone picks their own number
 export const NEW_KEY = 'new-per-day'
 const MISSES = 3, RIGHT_AGAIN = 3
-const LONGEST_WAIT = 60 // days, so everything keeps coming back before the exam
-const STEP = '10m'
 const AHEAD = 20 * 60e3 // with nothing else to do, a "10 min" card may come up this much early
-const scheduler = fsrs({ enable_fuzz: false, learning_steps: [STEP], relearning_steps: [STEP], maximum_interval: LONGEST_WAIT })
+
+/** Minutes for forgot and hard; days for the first got it and easy, and for the longest wait there is. */
+export type Waits = { forgot: number; hard: number; got: number; easy: number; longest: number }
+export const RECOMMENDED: Waits = { forgot: 10, hard: 15, got: 2, easy: 8, longest: 60 } // 60 keeps everything coming back before the exam
+export const waitKey = (k: keyof Waits) => 'wait:' + k // saved as an event with the number, or 0 for the recommended one
+type Timing = { waits: Waits; own: boolean; next: (card: Card | null, t: number, grade: Grade) => Card }
+
+function timing(own: Partial<Waits>): Timing {
+  const waits = { ...RECOMMENDED, ...own }
+  waits.easy = Math.max(waits.easy, waits.got + 1)
+  // FSRS starts from the first wait of Got it and Easy, and grows the later ones from there.
+  const w = [...default_w]
+  if (own.got) w[2] = own.got
+  if (own.easy) w[3] = own.easy
+  w[3] = Math.max(w[3], w[2] + 1)
+  const scheduler = fsrs({ w, enable_fuzz: false, learning_steps: ['10m'], relearning_steps: ['10m'], maximum_interval: waits.longest })
+  return {
+    waits, own: Object.keys(own).length > 0,
+    next(card, t, grade) {
+      const next = scheduler.next(card || createEmptyCard(new Date(t)), new Date(t), grade).card
+      if (next.state !== State.Review) next.due = new Date(t + (grade === 1 ? waits.forgot : waits.hard) * 6e4)
+      else if (next.scheduled_days > waits.longest) { next.scheduled_days = waits.longest; next.due = new Date(t + waits.longest * 864e5) }
+      return next
+    },
+  }
+}
+const USUAL = timing({})
 
 /** The study day a moment belongs to; it changes at 4 am, so late-night study counts for the day before. */
 export function dayOf(t: number): number {
@@ -31,6 +55,8 @@ export class Progress {
   private ticks = new Map<string, Ev>()
   private seen = new Set<string>()
   private perDay: Ev | null = null
+  private waitEvents: Ev[] = []
+  private timings = new Map<string, Timing>()
   /** Grows with every tick or untick, so the list of chosen cards is only rebuilt when it must be. */
   tickCount = 0
 
@@ -43,6 +69,7 @@ export class Progress {
     for (const e of fresh) {
       const key = e[1]
       if (e[2] === Code.newPerDay) { if (!this.perDay || e[0] > this.perDay[0]) this.perDay = e; continue }
+      if (e[2] === Code.wait) { this.waitEvents.push(e); this.waitEvents.sort((a, b) => a[0] - b[0]); this.states.clear(); continue }
       if (e[2] >= Code.tick) {
         this.tickCount++
         const old = this.ticks.get(key)
@@ -70,10 +97,21 @@ export class Progress {
       if (code === Code.undo || undone.has(t)) continue
       if (code === Code.pause || code === Code.resume) s.paused = code === Code.pause
       else if (code === Code.skip) s.skipped = dayOf(t)
-      else { s.card = scheduler.next(s.card || createEmptyCard(new Date(t)), new Date(t), code as Grade).card; s.answers.push(e) }
+      else { s.card = this.timingAt(t).next(s.card, t, code as Grade); s.answers.push(e) }
     }
     this.states.set(key, s)
     return s
+  }
+
+  /** The waits as they were set at that moment, so a change never moves cards that already have their day. */
+  timingAt(t: number): Timing {
+    if (!this.waitEvents.length) return USUAL
+    const own: Record<string, number> = {}
+    for (const e of this.waitEvents) if (e[0] <= t) { const k = e[1].slice(5); if (e[3]) own[k] = e[3]; else delete own[k] }
+    const id = JSON.stringify(own)
+    let known = this.timings.get(id)
+    if (!known) this.timings.set(id, known = timing(own))
+    return known
   }
 
   get newPerDay(): number { return this.perDay?.[3] ?? NEW_PER_DAY }
@@ -158,10 +196,10 @@ export function daysToStart(unseen: number, perDay: number, startedToday: number
 }
 
 /** What each button would do, in words: "10 min", "2 days". */
-export function choices(s: CardState, now: number): { grade: Grade; wait: string }[] {
-  const at = new Date(now)
+export function choices(p: Progress, key: string, now: number): { grade: Grade; wait: string }[] {
+  const { card } = p.state(key), timing = p.timingAt(now)
   return ([1, 2, 3, 4] as Grade[]).map((grade) => {
-    const next = scheduler.next(s.card || createEmptyCard(at), at, grade).card
+    const next = timing.next(card, now, grade)
     const ms = next.due.getTime() - now
     const days = dayOf(next.due.getTime()) - dayOf(now)
     return { grade, wait: next.state !== State.Review ? `${Math.round(ms / 6e4)} min` : days <= 1 ? '1 day' : `${days} days` }

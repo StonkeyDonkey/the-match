@@ -116,9 +116,10 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 | Login | Each person opens a one-time invite link and picks their own PIN |
 | Look | White and blue, cute but premium. A drawn character per person. Matchy, the Match Day letter folded into an M, is both the mascot and the app icon |
 | Decks | Saved in each device's browser storage |
-| Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards |
+| Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards. Each person can set their own first waits and longest wait; a change counts from the next answer |
+| Light or dark | Follows the phone, unless chosen under your avatar (saved per device) |
 | Look | Apple-like and premium: system type, real depth, calm colour, fluid motion |
-| Icon | Last step. Match Day idea: the "Congratulations, you have matched" email, or a big M with "match" below |
+| Icon | Matchy as a bold white M with a heart, on blue (`frontend/public/icons`) |
 
 **Progress is a list of answers, not a list of due dates.** Each device records "this card, this button, this time" and sends new answers in batches. Due dates are worked out from the list. So a phone and a laptop used offline on the same day can be combined without losing anything. In a test, 8,000 answers split across two devices gave identical due dates, worked out in 0.02 seconds.
 

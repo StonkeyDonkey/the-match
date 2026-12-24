@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chosenCards } from './chosen.ts'
-import { buildQueue, choices, Code, dayOf, daysToStart, keepsMissing, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
+import { buildQueue, choices, Code, waitKey, dayOf, daysToStart, keepsMissing, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
 
 const at = (s: string) => new Date(s).getTime() // local time, like the phone's own clock
 const MIN = 6e4, DAY = 864e5
@@ -12,7 +12,7 @@ assert.equal(dayOf(at('2026-12-25T03:59')), dayOf(at('2026-12-24T12:00')))
 assert.equal(dayOf(at('2026-12-25T04:01')), dayOf(at('2026-12-24T12:00')) + 1)
 
 // A new card's buttons, as in the design.
-assert.deepEqual(choices(new Progress().state('x'), start).map((c) => c.wait), ['10 min', '15 min', '2 days', '8 days'])
+assert.deepEqual(choices(new Progress(), 'x', start).map((c) => c.wait), ['10 min', '15 min', '2 days', '8 days'])
 
 // 20 new cards a day; answered ones use up the day's share.
 let p = new Progress()
@@ -50,6 +50,28 @@ for (let t = start; ; t++) {
 }
 const begun = (l: string) => mixed.filter((c) => c.topic === l && n.state(c.key).card).length
 assert.deepEqual([begun('A'), begun('B'), begun('Z')], [10, 9, 1])
+
+// Your own waits: the buttons say them, later waits grow from them, and nothing goes past the longest.
+const words = (x: Progress, key: string, t: number) => choices(x, key, t).map((c) => c.wait)
+const wait = (t: number, k: 'forgot' | 'hard' | 'got' | 'easy' | 'longest', v: number): Ev => [t, waitKey(k), Code.wait, v]
+n = new Progress()
+n.add([[start, 'old', Code.easy], wait(start + 1, 'easy', 7), wait(start + 2, 'forgot', 5), wait(start + 3, 'hard', 20)])
+assert.deepEqual(words(n, 'x', start + 4), ['5 min', '20 min', '2 days', '7 days'])
+assert.equal(dayOf(n.state('old').card!.due.getTime()) - dayOf(start), 8, 'a card answered before the change keeps its day')
+assert.deepEqual(words(n, 'x', start - 1), ['10 min', '15 min', '2 days', '8 days'])
+n.add([[start + 5, 'new', Code.easy]])
+assert.equal(dayOf(n.state('new').card!.due.getTime()) - dayOf(start), 7)
+n.add([wait(start + 6, 'got', 12)])
+assert.deepEqual(words(n, 'x', start + 7).slice(2), ['12 days', '13 days'], 'easy always waits longer than got it')
+n.add([wait(start + 8, 'longest', 7)])
+assert.deepEqual(words(n, 'x', start + 9).slice(2), ['7 days', '7 days'])
+assert.ok(words(n, 'old', start + 8 * DAY).slice(1).every((w) => parseInt(w) <= 7))
+n.add((['forgot', 'hard', 'got', 'easy', 'longest'] as const).map((k) => wait(start + 10, k, 0)))
+assert.deepEqual([words(n, 'x', start + 11), n.timingAt(start + 11).own], [['10 min', '15 min', '2 days', '8 days'], false], 'back to recommended')
+// The other device gets the same days, whatever order things arrive in.
+const some: Ev[] = [wait(start, 'easy', 5), [start + 1, 'k', Code.easy], wait(start + 2, 'easy', 9), [start + 6 * DAY, 'k', Code.got]]
+const dueOf = (...lists: Ev[][]) => { const x = new Progress(); for (const l of lists) { x.add(l); x.state('k') } return x.state('k').card!.due.getTime() }
+assert.equal(dueOf(some), dueOf([some[3]], [some[1]], [some[2]], [some[0]]))
 
 // Cards you keep missing: 3 misses, until 3 right answers in a row. Undone misses don't count.
 const missed = (...codes: number[]) => { const x = new Progress(); x.add(codes.map((c, i) => [start + i * DAY, 'm', c] as Ev)); return keepsMissing(x.state('m')) }

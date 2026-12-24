@@ -21,6 +21,9 @@
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
 }
+/* Your own choice wins over the phone's. Kept here: the build only honours color-scheme set in this file. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { font: 100% / 1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif; -webkit-text-size-adjust: 100%; background: var(--bg); }
 @supports (font: -apple-system-body) { @media (hover: none) { html { font: -apple-system-body; } } }
@@ -131,9 +134,15 @@ button:disabled { opacity: .38; cursor: default; }
 .topic-row small { text-wrap: balance; }
 .pair .button { margin-top: 0; }
 .pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.switch { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 99px; background: var(--fill); }
+.switch { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 99px; background: var(--fill); }
 .switch button { border-radius: 99px; font-weight: 600; color: var(--muted); }
-.switch [aria-selected='true'] { background: light-dark(#fff, #33415f); color: var(--ink); box-shadow: var(--shadow); }
+.switch [aria-selected='true'], .switch [aria-pressed='true'] { background: light-dark(#fff, #33415f); color: var(--ink); box-shadow: var(--shadow); }
+.sheet .switch + .small, .waits + .small { margin: 10px 4px 0; }
+.waits { margin: 12px 0 4px; }
+.waits label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); }
+.waits label:first-child { border-top: 0; }
+.waits select { min-height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--ink); font: inherit; font-size: max(16px, 1rem); }
+.waits option { background: var(--raised); }
 .switch + .hero, .switch + .people { margin-top: 16px; }
 .option:disabled { opacity: .45; }
 .option.advice { margin: 0 0 4px; }
