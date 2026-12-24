@@ -7,7 +7,7 @@ import Notify from '../components/Notify'
 import Sheet from '../components/Sheet'
 import { board, newId, nudges, week, type Post } from '../hub'
 import { keepPhoto, photoUrl, shrink, usePhoto } from '../photos'
-import { status } from '../plan'
+import { countdown, status } from '../plan'
 import { dayOf } from '../schedule'
 import { useStore } from '../store'
 
@@ -55,7 +55,7 @@ export default function Hub() {
       <h3>Today</h3>
       <section className="list">
         {[...people].sort((a, b) => Number(b.id === me) - Number(a.id === me)).map((p) => {
-          const cards = plans.get(p.id, 'day:' + today), days = week(plans, p.id, today), full = days.filter((d) => d === 1).length
+          const cards = plans.get(p.id, 'day:' + today), exam = countdown(plans.get(p.id, 'exam'), today), days = week(plans, p.id, today), full = days.filter((d) => d === 1).length
           const block = plans.blocks(p.id, outline.blocks, today).filter((b) => b.start <= today && b.done < b.items.length).sort((a, b) => a.end - b.end)[0]
           return (
             <div key={p.id} className={'mate p' + p.id}>
@@ -64,6 +64,7 @@ export default function Hub() {
                 <strong>{name(p.id)}</strong>
                 <small>{!cards ? 'No cards yet today' : cards[1] ? `${cards[0]} of ${cards[1]} cards` : 'No cards due today'}</small>
                 {block && <small className={block.behind || today > block.end ? 'late' : ''}>{block.name}: {status(block, today).toLowerCase()}</small>}
+                {exam && <small>{exam}</small>}
                 <span className="week" role="img" aria-label={`All cards done on ${full} of the last 7 days`}>{days.map((d, i) => <i key={i} className={d === 1 ? 'full' : d ? 'some' : ''} />)}</span>
               </div>
               {p.id !== me && <button className="button soft" aria-label={`Nudge ${p.name}`} onClick={() => setNudging(p)}>Nudge</button>}

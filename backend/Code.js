@@ -255,7 +255,9 @@ function onOpen() {
 /** The first click makes Google ask the owner for permission, which the web app needs too. */
 function turnOn() {
   PropertiesService.getScriptProperties().setProperty('PUSH_READY', '1');
-  SpreadsheetApp.getUi().alert('The Match is on, and it can send notifications.');
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'evening') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('evening').timeBased().everyDays(1).atHour(20).nearMinute(15).create(); // Google allows itself 15 minutes either way
+  SpreadsheetApp.getUi().alert('The Match is on. It can send notifications, and checks every evening shortly after 8 pm.');
 }
 
 /** Whoever opens the new link picks a new PIN. The old PIN works until then. */

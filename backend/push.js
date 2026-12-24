@@ -74,6 +74,16 @@ function announce_(user, list) {
   } catch (err) { console.error(err && err.stack ? err.stack : err); }
 }
 
+/** Runs by itself every evening (see turnOn). Google runs the newest pushed code here, not the released version. */
+function evening() {
+  var props = PropertiesService.getScriptProperties(), today = dayOf(Date.now());
+  if (props.getProperty('EVENING') === String(today)) return; // once a day, whatever happens
+  props.setProperty('EVENING', String(today));
+  if (!pushSubs_().length) return;
+  var plan = sheet_('Plan'), rows = plan.getLastRow() > 1 ? plan.getRange(2, 3, plan.getLastRow() - 1, 2).getValues() : [];
+  eveningNotices(rows, names_(), today).forEach(function (n) { n.to.forEach(function (to) { sendPush_(to, n.title, n.body); }); });
+}
+
 /** One notification to every device of a person. code is the push service's answer (0 = none). */
 function sendPush_(to, title, body) {
   // Apple's "declarative" shape: the iPhone shows it by itself; push-sw.js shows it elsewhere.

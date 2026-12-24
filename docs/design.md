@@ -92,9 +92,10 @@ Partner B    0 of 55 cards    Cardio: 2 days behind   [ Nudge ]
 - The Hub tab shows how many things are new since you last looked on that device.
 
 ### 6. Automatic reminders
-- An evening reminder to you if today's cards or topics aren't done.
-- After two missed days, your partners are told, so they can nudge you. **(my call)**
-- A countdown to each person's exam.
+- An evening reminder to you, shortly after 8 pm Cairo time, if today's cards or topics aren't done. It stops after a week without opening the app. **(my call)**
+- After two missed days your partners are told once, that evening, so they can nudge you. Studying that day cancels it. **(my call)**
+- A missed day is one with something to do and nothing done. Rest days bring no reminder and never count as missed. **(my call)**
+- A countdown to each person's exam, on Today and in the Hub. The date is set in Plan.
 
 ## What it won't do
 Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHub updates. Cards that hide parts of a picture come later, if your decks use them.
@@ -129,6 +130,7 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 - Plans are small settings (a block's dates, a topic done, a topic moved) in one shared tab. The newest value of each wins. Everyone can read all plans, and write only their own.
 - Posts, comments, reactions, nudges and daily totals are entries in that same shared list, so they sync and work offline the same way. Photos need the internet to post.
 - Notifications are standard web push, sent by the server (`backend/push.js`). Script Property `PUSH_KEYS` must never change: every device would have to turn them on again.
+- The evening check (`evening` in `backend/push.js`, rules in `core.js`) is a Google time trigger made by The Match > Turn on. It runs the newest pushed code, not the released version. The app sends it the day's card total and the topics left as soon as they change.
 - Deck contents are untrusted: scripts inside cards never run.
 - First Aid topic names and pages live in the private sheet's "First Aid" tab, one column per block, taken from your 2026 book. You can correct them there, but renaming a topic after ticking it starts it unticked.
 
@@ -158,6 +160,6 @@ Each phase works on real devices before the next begins.
 3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. Built. *Done when* a real AnKing file works on one iPhone.
 4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. Built, with the topics of all 16 blocks. *Done when* each of you has a real plan in it.
 5. **Hub:** partners' progress, board, nudges, notifications. Built. Notifications are on at the server; each person turns them on per device. *Done when* a nudge reaches an iPhone and a Windows laptop.
-6. **Automatic reminders:** evening reminder, two-day alert, exam countdown.
+6. **Automatic reminders:** evening reminder, two-day alert, exam countdown. Built. The evening check starts once the owner clicks The Match > Turn on.
 
 Exams are at the end of 2027, so this order stands. The icon is designed at the end.

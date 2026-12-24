@@ -124,6 +124,7 @@ button:disabled { opacity: .38; cursor: default; }
 .pill { flex: none; padding: 4px 11px; border-radius: 99px; background: var(--fill); color: var(--blue); font-weight: 600; white-space: nowrap; }
 .pill.late { background: light-dark(#fdeccd, #453008); color: light-dark(#6f4600, #ffd58a); }
 .head .pill { margin-bottom: 4px; }
+.exam { color: var(--blue); font-weight: 600; margin-top: 4px; }
 .topic-name small { display: block; margin-top: 1px; }
 .topic-name.read { color: var(--muted); }
 .tick:disabled { opacity: 1; }

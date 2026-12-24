@@ -32,10 +32,10 @@ export default function Notify({ ask }: { ask?: boolean }) {
       <Icon name="bell" />
       <div>
         <p><strong>Notifications</strong></p>
-        <p className="muted">{state === 'on' ? 'On for this device: nudges, posts and comments.'
+        <p className="muted">{state === 'on' ? 'On for this device: nudges, posts, comments, and a reminder after 8 pm if you still have something to do.'
           : state === 'blocked' ? 'Blocked for this app. Allow them in this device’s settings, under Notifications.'
           : state === 'unsupported' ? 'Not available here. On an iPhone, open The Match from the Home Screen.'
-          : 'Hear about nudges, posts and comments, even when the app is closed.'}</p>
+          : 'Hear about nudges, posts and comments, and get an evening reminder if you still have something to do.'}</p>
         {state === 'off' && <button className="button" disabled={busy} onClick={on}>Turn on</button>}
         {state === 'on' && <button className="button soft" disabled={busy} onClick={test}>Send a test</button>}
       </div>

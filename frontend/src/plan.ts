@@ -81,6 +81,12 @@ export function status(b: Block, today: number): string {
   return today < b.start ? `Starts ${sayDay(b.start)}` : 'On track'
 }
 
+/** Days left until the exam, in words. Nothing without a date, or once it has passed. */
+export function countdown(exam: number[] | null, today: number): string {
+  const n = exam ? exam[0] - today : -1
+  return n < 0 ? '' : n === 0 ? 'Exam today. Good luck!' : `${n} ${n === 1 ? 'day' : 'days'} to the exam`
+}
+
 /**
  * New cards a day so that every topic in `block` has been seen after `days`. New cards are shared evenly
  * between ticked topics, so by then the others have used up to as many as the block's biggest topic.

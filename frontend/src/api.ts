@@ -17,8 +17,11 @@ export class ApiError extends Error {}
 // Apps Script cannot answer a CORS preflight, so JSON travels as text/plain.
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   let res: Response
+  const text = JSON.stringify(body)
+  // Lets the last answers still go out when the app is being closed. Browsers allow 64 KB for that.
+  const keepalive = document.visibilityState === 'hidden' && text.length < 20_000
   try {
-    res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+    res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: text, keepalive })
   } catch { throw new ApiError('offline') }
   const r = await res.json().catch(() => ({ ok: false, error: 'offline' }))
   if (!r.ok) throw new ApiError(r.error)

@@ -26,7 +26,12 @@ function createContext(files = []) {
   };
   const ctx = {
     console: { log() {}, error: console.error },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ({ alert() {} }) },
+    ScriptApp: {
+      getProjectTriggers: () => [...ctx._triggers], deleteTrigger: (t) => { ctx._triggers = ctx._triggers.filter((x) => x !== t); },
+      newTrigger(name) { const t = { getHandlerFunction: () => name, timeBased: () => t, everyDays: () => t, atHour: (h) => { t.hour = h; return t; }, nearMinute: () => t, create: () => { ctx._triggers.push(t); return t; } }; return t; },
+    },
+    _triggers: [],
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); } }) },
     CacheService: { getScriptCache: () => ({ get: (k) => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, remove: (k) => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },

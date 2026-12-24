@@ -11,7 +11,8 @@ Everything lives in one Google Drive folder called **The Match**: one private sh
 3. In the **People** tab, put the three names. Send each person their invite link: they choose their own PIN.
    Forgot a PIN? Click their row, then The Match > New invite link.
 
-4. `appsscript.json` asks for "connect to an external service", which sending notifications needs. If you ever add
+4. `appsscript.json` asks for "connect to an external service" (sending notifications) and "run when you are not present" (the evening
+   check, which Turn on starts). If you ever add
    another permission there: `clasp push -f`, then The Match > Turn on in the sheet, and only then `clasp redeploy`.
    The other way round, the app stops until the permission is allowed.
 

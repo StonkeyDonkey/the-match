@@ -118,6 +118,46 @@ assert.ok(gs._props.PUSH_SUBS.length < 9000);
 post(a, 'notifyOff', { endpoint: 'https://web.push.apple.com/a8' });
 assert.ok(!gs._props.PUSH_SUBS.includes('/a8'));
 
+// The evening check.
+const T = gs.dayOf(Date.now()), people = [{ id: '1', name: 'A' }, { id: '2', name: 'B' }, { id: '3', name: 'C' }];
+const at = (d) => { const x = new Date(d * 864e5); return new Date(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate(), 12).getTime(); };
+assert.equal(gs.dayOf(at(T)), T);
+const night = (entries, today = T) => [...gs.eveningNotices([['1', JSON.stringify(entries.map((e) => [e[2] === undefined ? at(T) : e[2], e[0], e[1]]))]], people, today)].map((n) => [n.to.join(''), n.body.split('.')[0]]);
+const REMIND = ['1', 'You haven’t opened The Match today'], TELL = ['23', 'A nudge from you might help'], day = (ago) => 'day:' + (T - ago);
+assert.deepEqual(night([]), [], 'someone who never started');
+assert.deepEqual(night([[day(0), [20, 20]]]), [], 'all done');
+assert.deepEqual(night([[day(0), [19, 20]], ['due:' + T, [2]]]), [['1', '1 card and 2 topics left']]);
+assert.deepEqual(night([[day(0), [20, 20]], ['due:' + T, [1]]]), [['1', '1 topic left']]);
+assert.deepEqual(night([[day(0), [0, 20], 5], [day(0), [20, 20], 9], [day(0), [3, 20], 7]]), [], 'the newest entry counts');
+assert.deepEqual(night([[day(1), [20, 20]]]), [REMIND]);
+assert.deepEqual(night([[day(3), [9, 20]]]), [REMIND, TELL], 'two missed days');
+assert.deepEqual(night([[day(2), [9, 20]]]), [REMIND], 'one missed day');
+assert.deepEqual(night([[day(4), [9, 20]]]), [REMIND], 'the partners hear it once');
+assert.deepEqual(night([[day(3), [9, 20]], [day(0), [1, 20]]]), [['1', '19 cards left']], 'studying today makes up for it');
+assert.deepEqual(night([[day(3), [9, 20]], [day(1), [0, 0]]]), [REMIND], 'a day with nothing to do is not missed');
+assert.deepEqual(night([[day(3), [9, 20]], ['done:Renal::x', [1], at(T - 1)]]), [REMIND], 'reading a topic counts');
+assert.deepEqual(night([[day(1), [0, 20]], [day(0), [0, 20]]]), [['1', '20 cards left']], 'days before the first one are not missed');
+assert.deepEqual(night([[day(8), [9, 20]]]), [], 'quiet after a week away');
+const wd = (d) => new Date(d * 864e5).getUTCDay();
+assert.deepEqual(night([[day(3), [9, 20]], ['rest', [wd(T)]]]), [], 'a rest day');
+assert.deepEqual(night([[day(3), [9, 20]], ['rest', [wd(T - 1)]]]), [REMIND], 'rest days are not missed');
+assert.deepEqual(night([[day(4), [9, 20]], ['rest', [wd(T - 1)]]]), [REMIND, TELL], 'two missed days around a rest day');
+for (const [k, v] of [['due:20457', [3]], ['exam', [21000]], ['exam', null]]) assert.ok(plan(a, 0, [[60, k, v]]).ok);
+for (const [k, v] of [['due:x', [3]], ['due:1', [1, 2]], ['exam', ['x']], ['exams', [1]]]) assert.equal(plan(a, 0, [[60, k, v]]).error, 'bad_input');
+gs.turnOn(); gs.turnOn();
+assert.deepEqual(gs._triggers.map((t) => [t.getHandlerFunction(), t.hour]), [['evening', 20]], 'one evening check, however often it is turned on');
+told(); gs._codes = [];
+plan(a, 0, [[Date.now(), 'day:' + T, [1, 20]]]);
+gs.evening();
+assert.ok(told().every((x) => x.startsWith('a')), 'only the person whose cards are left');
+gs._props.EVENING = '0';
+plan(c, 0, [[Date.now(), 'day:' + (T - 3), [5, 5]]]);
+gs.evening();
+const sent = told();
+assert.ok(sent.filter((x) => x === 'c').length === 1 && sent.filter((x) => x[0] === 'a').length > 1, 'a missed person is reminded and the others are told');
+gs.evening();
+assert.deepEqual(told(), [], 'once a day');
+
 // First Aid topics come from the sheet, and my changes there are kept.
 assert.equal(gs.post({ action: 'outline', token: a }).error, 'not_configured');
 gs.FIRST_AID = { Endocrine: ['Insulin', 'Glucagon', 'Insulin'], Renal: [] };

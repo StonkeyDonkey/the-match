@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { matching } from './match.ts'
-import { fromIso, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
+import { countdown, fromIso, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
 import { dayOf } from './schedule.ts'
 
 const day = fromIso('2027-01-04') // a Monday
@@ -62,4 +62,5 @@ const n = suggestPerDay(unseen, new Set(['A', 'B']), 20)!
 const plays = (perDay: number) => { const left = new Map(unseen); for (let i = 0; i < 20 * perDay; i++) { const open = [...left].filter(([, v]) => v > 0).sort((x, y) => (unseen.get(x[0])! - x[1]) - (unseen.get(y[0])! - y[1])); if (open[0]) left.set(open[0][0], open[0][1] - 1) } return left.get('A')! + left.get('B')! }
 assert.deepEqual([n, plays(n), plays(n - 1) > 0], [12, 0, true])
 assert.equal(suggestPerDay(unseen, new Set(['Z']), 20), null)
+assert.deepEqual([countdown(null, 5), countdown([4], 5), countdown([5], 5), countdown([6], 5), countdown([370], 5)], ['', '', 'Exam today. Good luck!', '1 day to the exam', '365 days to the exam'])
 console.log('plan tests passed')

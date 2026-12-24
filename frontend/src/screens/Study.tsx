@@ -3,6 +3,7 @@ import { Buddy } from '../components/Avatar'
 import CardFrame from '../components/CardFrame'
 import Icon from '../components/Icon'
 import Sheet from '../components/Sheet'
+import { useDayTotal } from '../dayTotal'
 import { prepareCard, type Ready } from '../deck/prepare'
 import { buildQueue, choices, Code, type Ev } from '../schedule'
 import { useStore, type StudyCard } from '../store'
@@ -25,6 +26,15 @@ export default function Study({ practice, onClose }: { practice?: StudyCard[]; o
   const q = useMemo(() => (practice ? { next: round[0] || null, then: round[1] || null, left: round.length, waitUntil: null } : buildQueue(progress, cards, now)), [practice, round, progress, cards, now, version])
   const card = forced || q.next
   const done = useMemo(() => (practice ? practice.length - round.length : progress.answeredOn(now)), [practice, round, progress, now, version])
+
+  // Closing the phone in the middle still counts what was done. Runs before the store's own sync on hiding.
+  const tell = useDayTotal(), count = useRef(() => {})
+  useEffect(() => { count.current = () => { if (!practice) tell(done, q.left) }; if (!q.left) count.current() })
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === 'hidden') count.current() }
+    document.addEventListener('visibilitychange', hide, true)
+    return () => document.removeEventListener('visibilitychange', hide, true)
+  }, [])
 
   const prepare = useCallback((c: StudyCard) => {
     let hit = cache.current.get(c.key)

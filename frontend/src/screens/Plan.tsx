@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import Mascot from '../components/Mascot'
 import Sheet from '../components/Sheet'
 import { matching, type Match } from '../match'
-import { fromIso, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
+import { countdown, fromIso, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
 import { Code, dayOf } from '../schedule'
 import { useStore } from '../store'
 
@@ -18,7 +18,7 @@ export default function Plan() {
   const { session, outline, plans, version, recordPlan, syncProblem } = useStore()
   const [view, setView] = useState<'mine' | 'all'>('mine')
   const [open, setOpen] = useState('')
-  const [sheet, setSheet] = useState<'' | 'add' | 'rest'>('')
+  const [sheet, setSheet] = useState<'' | 'add' | 'rest' | 'exam'>('')
   const today = dayOf(Date.now()), me = session?.user || ''
   const blocks = useMemo(() => (outline ? plans.blocks(me, outline.blocks, today) : []), [outline, plans, me, today, version])
 
@@ -32,7 +32,7 @@ export default function Plan() {
   if (block) return <BlockView key={block.name} b={block} today={today} onBack={() => { setOpen(''); scrollTo(0, 0) }} />
 
   const due = blocks.flatMap((b) => b.items).filter((i) => i.day === today || (i.day < today && !i.done)).sort((a, b) => a.day - b.day)
-  const rest = plans.rest(me)
+  const rest = plans.rest(me), exam = plans.get(me, 'exam')?.[0]
   return (
     <>
       <header className="head"><h1>Plan</h1></header>
@@ -65,6 +65,10 @@ export default function Plan() {
           <button className="button soft wide gap" onClick={() => setSheet('add')}>Add a block</button>
         </>}
         <section className="list extras">
+          <button className="topic-row" onClick={() => setSheet('exam')}>
+            <span><strong>Exam day</strong><small>{exam === undefined ? 'Not set yet' : [sayDay(exam, { day: 'numeric', month: 'long', year: 'numeric' }), countdown([exam], today)].filter(Boolean).join(', ')}</small></span>
+            <Icon name="next" size={18} />
+          </button>
           <button className="topic-row" onClick={() => setSheet('rest')}>
             <span><strong>Rest days</strong><small>{rest.length ? week.filter((w) => rest.includes(w.d)).map((w) => w.long).join(', ') : 'None. You study every day'}</small></span>
             <Icon name="next" size={18} />
@@ -72,6 +76,7 @@ export default function Plan() {
         </section>
       </>}
       {sheet === 'add' && <Dates taken={blocks} onClose={() => setSheet('')} onSaved={(name) => { setSheet(''); setOpen(name); scrollTo(0, 0) }} />}
+      {sheet === 'exam' && <Exam day={exam} today={today} onClose={() => setSheet('')} />}
       {sheet === 'rest' && <Rest blocks={blocks} today={today} onClose={() => setSheet('')} />}
     </>
   )
@@ -209,6 +214,20 @@ function Dates({ block, taken, onClose, onSaved }: { block?: Block; taken: Block
   )
 }
 
+function Exam({ day, today, onClose }: { day?: number; today: number; onClose: () => void }) {
+  const { recordPlan } = useStore()
+  const [d, setD] = useState(day ?? today + 365)
+  const save = (value: number[] | null) => { recordPlan([['exam', value]]); onClose() }
+  return (
+    <Sheet title="Exam day" onClose={onClose}>
+      <p className="muted">A guess is fine, you can change it any time. Your partners see it too.</p>
+      <DateField label="Date" day={d} min={today} onChange={setD} />
+      <button className="button wide" disabled={d < today} onClick={() => save([d])}>Save</button>
+      {day !== undefined && <button className="link danger" onClick={() => save(null)}>Remove the date</button>}
+    </Sheet>
+  )
+}
+
 function Rest({ blocks, today, onClose }: { blocks: Block[]; today: number; onClose: () => void }) {
   const { plans, session, recordPlan } = useStore()
   const [rest, setRest] = useState(plans.rest(session!.user))
@@ -219,7 +238,7 @@ function Rest({ blocks, today, onClose }: { blocks: Block[]; today: number; onCl
   }
   return (
     <Sheet title="Rest days" onClose={onClose}>
-      <p className="muted">No topics are planned on these days. What you have left is shared out over the others. Your flashcards still come.</p>
+      <p className="muted">No topics are planned on these days. What you have left is shared out over the others. Your flashcards still come, but without an evening reminder.</p>
       <div className="weekdays">
         {week.map(({ d, short, long }) => <button key={d} aria-pressed={rest.includes(d)} aria-label={long} onClick={() => setRest((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d].sort()))}>{short}</button>)}
       </div>

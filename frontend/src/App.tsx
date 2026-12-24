@@ -5,6 +5,7 @@ import Notify from './components/Notify'
 import Sheet from './components/Sheet'
 import Library from './screens/Library'
 import { news, SEEN } from './hub'
+import { dayOf } from './schedule'
 import { connectPush, disconnectPush } from './push'
 import Hub from './screens/Hub'
 import Login from './screens/Login'
@@ -34,12 +35,26 @@ type Tab = 'today' | 'plan' | 'hub' | 'library'
 const TABS: [Tab, string, IconName][] = [['today', 'Today', 'today'], ['plan', 'Plan', 'plan'], ['hub', 'Hub', 'hub'], ['library', 'Library', 'library']]
 
 function Shell({ onSignOut }: { onSignOut: () => void }) {
-  const { loaded, toast, session, plans, outline, version } = useStore()
+  const { loaded, toast, session, plans, outline, version, synced, recordPlan, syncNow } = useStore()
   const [tab, setTab] = useState<Tab>('today')
   const [deck, setDeck] = useState<string>()
   const [studying, setStudying] = useState<boolean | StudyCard[]>(false) // a list means extra practice
   const [account, setAccount] = useState(false)
   const go = (t: Tab, d?: string) => { setTab(t); setDeck(d); scrollTo(0, 0) }
+
+  // Topics left to read today, for the evening reminder.
+  const [today, setToday] = useState(() => dayOf(Date.now()))
+  useEffect(() => {
+    const look = () => setToday(dayOf(Date.now())), t = setInterval(look, 60_000)
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', look) }
+  }, [])
+  useEffect(() => {
+    if (!session || !outline || !synced) return
+    const blocks = plans.blocks(session.user, outline.blocks, today), before = plans.get(session.user, 'due:' + today)
+    const left = blocks.flatMap((b) => b.items).filter((i) => !i.done && i.day <= today).length
+    if (before ? before[0] !== left : blocks.length) { recordPlan([['due:' + today, [left]]]); syncNow() }
+  }, [session, outline, synced, plans, version, today])
 
   useEffect(() => { if (session) connectPush(session.token).catch(() => {}) }, [session])
   // Counted for the tab's badge; looking at the hub marks everything as seen on this device.
