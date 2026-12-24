@@ -11,9 +11,9 @@ Everything lives in one Google Drive folder called **The Match**: one private sh
 3. In the **People** tab, put the three names. Send each person their invite link: they choose their own PIN.
    Forgot a PIN? Click their row, then The Match > New invite link.
 
-4. Notifications need one more Google permission, "connect to an external service". Do it in this order, or the app
-   stops until you allow it: add `https://www.googleapis.com/auth/script.external_request` to `oauthScopes` in
-   `appsscript.json`, `npx clasp push -f`, choose The Match > Turn on in the sheet and allow it, then `clasp redeploy`.
+4. `appsscript.json` asks for "connect to an external service", which sending notifications needs. If you ever add
+   another permission there: `clasp push -f`, then The Match > Turn on in the sheet, and only then `clasp redeploy`.
+   The other way round, the app stops until the permission is allowed.
 
 After changing the server code: `npx clasp push -f && npx clasp redeploy <deployment id>`. The address stays the same.
 
