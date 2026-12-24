@@ -59,6 +59,7 @@ Endocrine                      23 left
  10 min    15 min     2 days   8 days
 ```
 
+- Today and Study split what is left into **new** (never shown to you) and **seen before**, and each card says which it is.
 - Each button shows when the card will return. Those are real first-answer times from the test.
 - A menu on each card has **Pause this card**, **Skip until tomorrow** and **Undo**.
 - **Cards you keep missing** lists cards forgotten 3 times or more, for extra practice. A card leaves once it's right 3 times in a row in the daily cards. Practice never changes when a card comes back.

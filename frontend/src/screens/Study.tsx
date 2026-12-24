@@ -23,7 +23,7 @@ export default function Study({ practice, onClose }: { practice?: StudyCard[]; o
   const history = useRef<{ e?: Ev; card: StudyCard; round: StudyCard[] }[]>([])
   const cache = useRef(new Map<string, { card: StudyCard; r: Promise<Ready> }>())
 
-  const q = useMemo(() => (practice ? { next: round[0] || null, then: round[1] || null, left: round.length, waitUntil: null } : buildQueue(progress, cards, now)), [practice, round, progress, cards, now, version])
+  const q = useMemo(() => (practice ? { next: round[0] || null, then: round[1] || null, left: round.length, review: round.length, fresh: 0, waitUntil: null } : buildQueue(progress, cards, now)), [practice, round, progress, cards, now, version])
   const card = forced || q.next
   const done = useMemo(() => (practice ? practice.length - round.length : progress.answeredOn(now)), [practice, round, progress, now, version])
 
@@ -110,12 +110,14 @@ export default function Study({ practice, onClose }: { practice?: StudyCard[]; o
         <div className="study-progress">
           <div className="bar" role="img" aria-label={`${done} done, ${q.left} left`}><i style={{ transform: `scaleX(${total ? done / total : 1})` }} /></div>
           <small>{q.left} left</small>
+          {!practice && q.left > 0 && <small>{q.fresh} new, {q.review} seen before</small>}
         </div>
         <button className="round" onClick={undo} disabled={!history.current.length} aria-label="Undo"><Icon name="undo" /></button>
         <button className="round" onClick={() => setMenu(true)} disabled={!card} aria-label="More"><Icon name="more" /></button>
       </header>
 
       {card ? <>
+        {!practice && (progress.state(card.key).card ? <p className="kind">Seen before</p> : <p className="kind new">New card</p>)}
         <div className={shown ? 'paper' : 'paper loading'}>
           <CardFrame html={shown ? (back ? shown.r.back : shown.r.front) : ''} css={shown?.r.css || ''} onTap={reveal} onPicture={setZoom} onKey={(e) => keys.current(e)} />
         </div>

@@ -74,6 +74,8 @@ button:disabled { opacity: .38; cursor: default; }
 .hero h2 { font-size: 1.65rem; margin-bottom: 6px; }
 .hero .big { font-size: 5.4rem; line-height: .95; font-weight: 700; letter-spacing: -.045em; color: #fff; font-variant-numeric: tabular-nums; }
 .hero .big-label { font-size: 1.25rem; font-weight: 600; color: #fff; margin: 6px 0 2px; }
+.kinds { list-style: none; margin: 12px 0 0; padding: 0; color: #fff; font-size: 1.05rem; font-weight: 600; }
+.kinds b { display: inline-block; min-width: 1.6em; font: 700 1.35rem var(--round); font-variant-numeric: tabular-nums; }
 .hero .button { margin-top: 22px; }
 .hero .wait { margin-top: 20px; font-weight: 600; color: #fff; }
 /* The character stands on the card's edge, clear of the words. */
@@ -240,7 +242,10 @@ button:disabled { opacity: .38; cursor: default; }
 .study-progress { flex: 1; text-align: center; padding: 0 6px; }
 .study-progress .bar { background: var(--fill); margin: 0 0 4px; }
 .study-progress .bar i { background: var(--blue); }
-.study-progress small { font-variant-numeric: tabular-nums; }
+.study-progress small { display: block; line-height: 1.3; font-variant-numeric: tabular-nums; }
+/* Sits on the card's top edge, so it takes almost no room from the card. */
+.study > .kind { width: auto; margin: -10px auto -22px; z-index: 1; padding: 3px 13px; border-radius: 99px; background: light-dark(#dfe9fd, #2a3a60); color: var(--ink); font: 600 .82rem/20px var(--round); }
+.study > .kind.new { background: var(--blue); color: var(--on-blue); }
 /* Cards stay white in the dark too: deck pictures are drawn for white paper. */
 .paper { flex: 1; min-height: 0; border-radius: 26px; background: #fff; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 16px 44px rgb(0 0 0 / .09); }
 .card-frame { width: 100%; height: 100%; border: 0; display: block; color-scheme: light; transition: opacity .15s; }

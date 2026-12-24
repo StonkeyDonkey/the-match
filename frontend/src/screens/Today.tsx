@@ -89,7 +89,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
             <Mascot mood={q.next ? 'happy' : 'sleepy'} size={118} />
             <p className="big">{q.left}</p>
             <p className="big-label">{q.left === 1 ? 'card left today' : 'cards left today'}</p>
-            <p>{[q.review && `${q.review} to review`, q.fresh && `${q.fresh} new`].filter(Boolean).join(', ')}</p>
+            <ul className="kinds"><li><b>{q.fresh}</b> new</li><li><b>{q.review}</b> seen before</li></ul>
             {done > 0 && <div className="bar" role="img" aria-label={`${Math.round(share * 100)}% done`}><i style={{ transform: `scaleX(${share})` }} /></div>}
             {q.next ? <button className="button light wide" onClick={() => onStudy()}>{done ? 'Continue' : 'Start'}</button>
               : <p className="wait">Next card in {Math.max(1, Math.ceil((q.waitUntil! - now) / 6e4))} min</p>}
