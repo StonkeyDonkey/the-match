@@ -81,6 +81,7 @@ button:disabled { opacity: .38; cursor: default; }
 .face-button { border-radius: 50%; display: grid; place-items: center; }
 .face-button:active { transform: scale(.94); }
 @keyframes bob { 50% { transform: translateY(-5px); } }
+.mascot .limbs { stroke: light-dark(#1c2f5c, #b9cfff); } /* drawn outside the letter, so they need to show on dark */
 .mascot.cheer { animation: bob .7s ease-in-out 4; }
 .bar { height: 6px; border-radius: 3px; background: rgb(255 255 255 / .22); overflow: hidden; margin-top: 18px; }
 .bar i, .meter i { display: block; height: 100%; border-radius: inherit; background: #fff; transform-origin: left; transition: transform .5s var(--ease); }

@@ -6,7 +6,7 @@ export default function Mascot({ mood = 'happy', size = 120 }: { mood?: Mood; si
   const s = { stroke: LINE, strokeWidth: 3.2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const
   return (
     <svg className={'mascot ' + mood} width={size} height={size * 0.92} viewBox="0 0 150 138" aria-hidden="true">
-      <g {...s}>
+      <g {...s} className="limbs">
         <path d="M60 116v13m30-13v13" />
         <path d="M60 130h-8m38 0h8" strokeWidth="5" />
         {mood === 'cheer' ? <path d="M27 66C17 58 13 48 12 36M123 66c10-8 14-18 15-30" /> : <path d="M27 76c-9 4-13 11-13 20M123 76c9 4 13 11 13 20" />}
@@ -21,7 +21,7 @@ export default function Mascot({ mood = 'happy', size = 120 }: { mood?: Mood; si
       {mood === 'cheer' ? <path d="M67 95h16c0 7-3 11-8 11s-8-4-8-11Z" fill="#ff7d92" stroke={LINE} strokeWidth="2.6" strokeLinejoin="round" />
         : mood === 'happy' ? <path d="M69 97c2 5 10 5 12 0" {...s} strokeWidth="2.8" /> : <ellipse cx="75" cy="99" rx="3.2" ry="3.8" fill={LINE} />}
       {mood === 'cheer' && <g strokeWidth="4" strokeLinecap="round"><path d="M42 18l-4-8" stroke="#ffc94d" /><path d="M75 20V8" stroke="#ff8fa3" /><path d="M108 18l4-8" stroke="#8fd0ff" /><circle cx="58" cy="10" r="2.5" fill="#8fd0ff" /><circle cx="93" cy="9" r="2.5" fill="#ffc94d" /></g>}
-      {mood === 'sleepy' && <g {...s} strokeWidth="2.8"><path d="M118 20h9l-9 10h9" /><path d="M134 6h7l-7 8h7" /></g>}
+      {mood === 'sleepy' && <g {...s} className="limbs" strokeWidth="2.8"><path d="M118 20h9l-9 10h9" /><path d="M134 6h7l-7 8h7" /></g>}
     </svg>
   )
 }
