@@ -3,7 +3,7 @@ import { API_URL } from '../api'
 import { Buddy, Face } from '../components/Avatar'
 import CardList from '../components/CardList'
 import Icon from '../components/Icon'
-import Mascot from '../components/Mascot'
+import Mascot, { Title } from '../components/Mascot'
 import { useDayTotal } from '../dayTotal'
 import { cardReady } from '../deck/library'
 import Sheet from '../components/Sheet'
@@ -53,6 +53,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
 
   return (
     <>
+      <Title width={124} />
       <header className="head">
         <div>
           <p className="muted">{new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>

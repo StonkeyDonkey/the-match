@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Person, type Session } from '../api'
 import { Face } from '../components/Avatar'
-import Mascot from '../components/Mascot'
+import { Title } from '../components/Mascot'
 import Icon from '../components/Icon'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok']
@@ -54,8 +54,7 @@ export default function Login({ onLogin }: { onLogin: (s: Session) => Promise<vo
 
   if (!who) return (
     <main className="login">
-      <Mascot size={150} />
-      <h1>The Match</h1>
+      <h1><Title width={310} /></h1>
       <p className="muted">Who’s studying?</p>
       <div className="who">{people.map((p) => <button key={p.id} onClick={() => setWho(p)}><Face user={p.id} size={76} />{p.name}</button>)}</div>
       {error ? <><p className="error" role="alert">{error}</p><button className="link" onClick={load}>Try again</button></> : !people.length && <p className="muted">Connecting…</p>}
