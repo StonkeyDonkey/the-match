@@ -36,6 +36,7 @@ export default function Library({ open, onOpen }: { open?: string; onOpen: (id?:
   return (
     <>
       <header className="head"><h1>Library</h1></header>
+      <div className="cols"><div>
       {decks.length > 0 && (
         <section className="list">
           {decks.map((d) => (
@@ -46,6 +47,7 @@ export default function Library({ open, onOpen }: { open?: string; onOpen: (id?:
           ))}
         </section>
       )}
+      </div><div>
       <section className="panel add">
         {!decks.length && <Mascot size={110} />}
         <h2>Add a deck</h2>
@@ -54,6 +56,7 @@ export default function Library({ open, onOpen }: { open?: string; onOpen: (id?:
         {error && <p className="error" role="alert">{error}</p>}
         {step && <p className="muted" role="status">Big decks can take a minute. Keep the app open.</p>}
       </section>
+      </div></div>
     </>
   )
 }
@@ -80,6 +83,7 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
       <button className="link back" onClick={onBack}><Icon name="back" size={20} />Library</button>
       <header className="head"><div><h1>{deck.name}</h1><p className="muted">{deck.keys.length.toLocaleString()} cards</p></div></header>
 
+      <div className="cols deck"><div>
       {mine ? (
         <section className="panel" role="status">
           <strong>Saving pictures</strong>
@@ -96,9 +100,10 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
         </section>
       )}
 
+      </div><div>
       <h3>What are you studying?</h3>
       <section className="list topics">{deck.topics.map((t) => <TopicRow key={t.path} t={t} on={on} onTick={tick} />)}</section>
-
+      </div><div>
       {!mine && !need.media.length && rest.media.length > 0 && (
         <section className="panel">
           <strong>Keep every picture here</strong>
@@ -136,6 +141,7 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
         </section>
       )}
       <button className="link danger" onClick={() => setRemoving(true)}>Remove deck from this device</button>
+      </div></div>
       {removing && (
         <Sheet title={`Remove ${deck.name}?`} onClose={() => setRemoving(false)}>
           <p className="muted">Its cards and pictures leave this device. Your progress is kept and returns if you add the deck again.</p>

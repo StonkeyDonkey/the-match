@@ -43,6 +43,7 @@ export default function Hub() {
   return (
     <>
       <header className="head"><h1>Hub</h1></header>
+      <div className="cols rail"><div>
       {pokes.map((n) => (
         <section key={n.user + n.key} className={'poke p' + n.user}>
           <Face user={n.user} size={44} />
@@ -74,6 +75,7 @@ export default function Hub() {
       </section>
       <p className="foot">The dots are the last 7 days. A full dot means all cards done.</p>
 
+      </div><div>
       <h3>Board</h3>
       <button className="panel compose" onClick={() => setWriting(true)}><Face user={me} size={40} /><span>Write something</span><Icon name="picture" /></button>
       {!posts.length && <section className="list gap"><p className="empty">No posts yet. Say hi, or share a photo of your notes.</p></section>}
@@ -87,6 +89,7 @@ export default function Hub() {
           <button className="link" onClick={() => setOpen(p.ref)}><Icon name="comment" size={18} />{!p.comments.length ? 'Comment' : p.comments.length === 1 ? '1 comment' : `${p.comments.length} comments`}</button>
         </article>
       ))}
+      </div></div>
 
       {writing && <Write onClose={() => setWriting(false)} />}
       {nudging && <Nudge to={nudging} onClose={() => setNudging(null)} />}
@@ -106,7 +109,7 @@ function Photo({ id }: { id: string }) {
   if (!src) return <div className="photo wait">{src === null ? 'This photo will load when you’re online.' : ''}</div>
   return <>
     <button className="photo" aria-label="Open photo" onClick={() => setBig(true)}><img src={src} alt="" /></button>
-    {big && <div className="zoom" role="dialog" aria-modal="true" aria-label="Photo"><div className="zoom-scroll" onClick={() => setBig(false)}><img src={src} alt="" /></div><button className="round" autoFocus aria-label="Close" onClick={() => setBig(false)}><Icon name="close" /></button></div>}
+    {big && <div className="zoom" onKeyDown={(e) => { if (e.key === 'Escape') setBig(false) }} role="dialog" aria-modal="true" aria-label="Photo"><div className="zoom-scroll" onClick={() => setBig(false)}><img src={src} alt="" /></div><button className="round" autoFocus aria-label="Close" onClick={() => setBig(false)}><Icon name="close" /></button></div>}
   </>
 }
 

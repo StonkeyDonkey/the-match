@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, API_URL, loadSession, saveSession, type Session } from './api'
+import { Face } from './components/Avatar'
 import Icon, { type IconName } from './components/Icon'
+import { Title } from './components/Mascot'
 import Notify from './components/Notify'
 import { Appearance, CardTiming } from './components/Settings'
 import Sheet from './components/Sheet'
@@ -69,7 +71,9 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onPlan={() => go('plan')} onAccount={() => setAccount(true)} /> : tab === 'plan' ? <Plan /> : tab === 'hub' ? <Hub /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
       </main>
       <nav className="tabs" inert={!!studying}>
+        <Title width={150} />
         {TABS.map(([id, name, icon]) => <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span>{id === 'hub' && tab !== 'hub' && latest.length > 0 && <b className="badge" aria-label={`${latest.length} new`}>{Math.min(latest.length, 99)}</b>}</button>)}
+        <button className="me" onClick={() => setAccount(true)}><Face user={session?.user} size={38} /><span>{session?.name || 'Account'}<small>Settings</small></span></button>
       </nav>
       {studying && <Study practice={studying === true ? undefined : studying} onClose={() => setStudying(false)} />}
       {account && <Account onClose={() => setAccount(false)} onSignOut={onSignOut} />}

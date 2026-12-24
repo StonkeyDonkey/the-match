@@ -33,25 +33,38 @@ export default function Plan() {
 
   const due = blocks.flatMap((b) => b.items).filter((i) => i.day === today || (i.day < today && !i.done)).sort((a, b) => a.day - b.day)
   const rest = plans.rest(me), exam = plans.get(me, 'exam')?.[0]
+  const dates = (
+    <section className="list extras">
+      <button className="topic-row" onClick={() => setSheet('exam')}>
+        <span><strong>Exam day</strong><small>{exam === undefined ? 'Not set yet' : [sayDay(exam, { day: 'numeric', month: 'long', year: 'numeric' }), countdown([exam], today)].filter(Boolean).join(', ')}</small></span>
+        <Icon name="next" size={18} />
+      </button>
+      <button className="topic-row" onClick={() => setSheet('rest')}>
+        <span><strong>Rest days</strong><small>{rest.length ? week.filter((w) => rest.includes(w.d)).map((w) => w.long).join(', ') : 'None. You study every day'}</small></span>
+        <Icon name="next" size={18} />
+      </button>
+    </section>
+  )
   return (
     <>
       <header className="head"><h1>Plan</h1></header>
       <div className="switch" role="tablist">
         {([['mine', 'My plan'], ['all', 'Calendar']] as const).map(([id, name]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}>{name}</button>)}
       </div>
-      {view === 'all' ? <Calendar today={today} /> : <>
-        {!blocks.length ? (
+      {view === 'all' ? <Calendar today={today} /> : !blocks.length ? <>
           <section className="hero words">
             <Mascot size={140} />
             <h2>Plan your first block</h2>
             <p>Pick a First Aid block and a deadline. Its topics are shared out over your study days.</p>
             <button className="button light wide" onClick={() => setSheet('add')}>Choose a block</button>
           </section>
-        ) : <>
+          {dates}
+        </> : <div className="cols"><div>
           <h3>Today</h3>
           <section className="list">
             {due.length ? due.map((i) => <TickRow key={i.id} i={i} note={i.day < today ? `${i.block}, from ${sayDay(i.day)}` : i.block} onTick={() => recordPlan([['done:' + i.id, i.done ? null : [1]]])} />) : <p className="empty">Nothing planned for today. Enjoy it!</p>}
           </section>
+          </div><div>
           <h3>My blocks</h3>
           <section className="list">
             {blocks.map((b) => (
@@ -63,18 +76,8 @@ export default function Plan() {
             ))}
           </section>
           <button className="button soft wide gap" onClick={() => setSheet('add')}>Add a block</button>
-        </>}
-        <section className="list extras">
-          <button className="topic-row" onClick={() => setSheet('exam')}>
-            <span><strong>Exam day</strong><small>{exam === undefined ? 'Not set yet' : [sayDay(exam, { day: 'numeric', month: 'long', year: 'numeric' }), countdown([exam], today)].filter(Boolean).join(', ')}</small></span>
-            <Icon name="next" size={18} />
-          </button>
-          <button className="topic-row" onClick={() => setSheet('rest')}>
-            <span><strong>Rest days</strong><small>{rest.length ? week.filter((w) => rest.includes(w.d)).map((w) => w.long).join(', ') : 'None. You study every day'}</small></span>
-            <Icon name="next" size={18} />
-          </button>
-        </section>
-      </>}
+          {dates}
+        </div></div>}
       {sheet === 'add' && <Dates taken={blocks} onClose={() => setSheet('')} onSaved={(name) => { setSheet(''); setOpen(name); scrollTo(0, 0) }} />}
       {sheet === 'exam' && <Exam day={exam} today={today} onClose={() => setSheet('')} />}
       {sheet === 'rest' && <Rest blocks={blocks} today={today} onClose={() => setSheet('')} />}
@@ -107,6 +110,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
     <>
       <button className="link back" onClick={onBack}><Icon name="back" size={20} />Plan</button>
       <header className="head"><div><h1>{b.name}</h1><p className="muted">{sayDay(b.start)} to {sayDay(b.end)}</p></div><small className={b.behind || over ? 'pill late' : 'pill'}>{status(b, today)}</small></header>
+      <div className="cols rail"><div>
       <section className="panel">
         <strong>{b.done} of {count(b.items.length, 'topic')} done</strong>
         <div className="bar ink"><i style={{ transform: `scaleX(${b.items.length ? b.done / b.items.length : 0})` }} /></div>
@@ -126,6 +130,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           </div>
         </section>
       )}
+      </div><div className="days">
       {days.map(([day, items]) => (
         <section key={day}>
           <h3>{day === today ? 'Today' : sayDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
@@ -138,6 +143,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           </div>
         </section>
       ))}
+      </div></div>
       <button className="link danger" onClick={() => setSheet('remove')}>Remove this block</button>
 
       {sheet === 'dates' && <Dates block={b} taken={[]} onClose={() => setSheet('')} onSaved={() => setSheet('')} />}
@@ -290,7 +296,7 @@ function Calendar({ today }: { today: number }) {
   const here = shown.map((p) => ({ ...p, items: p.on.get(day) || [], ends: p.blocks.filter((b) => b.end === day) })).filter((p) => p.items.length || p.ends.length)
 
   return (
-    <>
+    <div className="cols"><div>
       <div className="people">
         {people.map((p) => {
           const on = !hidden.includes(p.id)
@@ -319,6 +325,7 @@ function Calendar({ today }: { today: number }) {
         </div>
         <p className="legend"><span className="dots"><i className="p1" /></span>planned <span className="dots"><i className="p1 full" /></span>done <Icon name="plan" size={12} />deadline</p>
       </section>
+      </div><div>
       <h3>{day === today ? 'Today' : sayDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
       {!here.length && <section className="list"><p className="empty">Nothing planned.</p></section>}
       {here.map((p) => (
@@ -327,6 +334,6 @@ function Calendar({ today }: { today: number }) {
           {p.items.map((i) => <TickRow key={i.id} i={i} note={i.block} onTick={p.id === session!.user ? () => recordPlan([['done:' + i.id, i.done ? null : [1]]]) : undefined} />)}
         </section>
       ))}
-    </>
+    </div></div>
   )
 }

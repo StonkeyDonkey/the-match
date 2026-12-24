@@ -70,6 +70,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
         </section>
       )}
 
+      <div className="cols"><div>
       {!decks.length ? (
         <section className="hero words">
           <Mascot size={150} />
@@ -122,6 +123,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
           })}
         </section>
       </>}
+      </div><div>
       {topics.length > 0 && <>
         <h3>Studying now</h3>
         <section className="list">
@@ -145,6 +147,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
           )}
         </section>
       </>}
+      </div></div>
       {sheet === 'new' && <NewCards unseen={unseen} started={progress.startedOn(now)} now={now} onClose={() => setSheet('')} />}
       {sheet === 'missing' && missing.length > 0 && (
         <Sheet title="Cards you keep missing" onClose={() => setSheet('')}>

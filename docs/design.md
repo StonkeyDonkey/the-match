@@ -118,6 +118,7 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 | Decks | Saved in each device's browser storage |
 | Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards. Each person can set their own first waits and longest wait; a change counts from the next answer |
 | Light or dark | Follows the phone, unless chosen under your avatar (saved per device) |
+| Laptop | From 1000px wide: a sidebar, two columns, centred windows. All of it sits in one block of `styles.css`, so the phone never changes |
 | Look | Apple-like and premium: system type, real depth, calm colour, fluid motion |
 | Icon | Matchy as a bold white M with a heart, on blue (`frontend/public/icons`) |
 

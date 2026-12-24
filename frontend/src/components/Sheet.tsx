@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 import Icon from './Icon'
 
+const DESKTOP = '(min-width: 1000px)' // the same width as in styles.css
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)' // the curve of iPhone sheets
 const translateY = (el: HTMLElement) => new DOMMatrix(getComputedStyle(el).transform).m42
 
 /**
  * A bottom sheet that slides up over the screen; drag it down (or flick it) to close it.
+ * On a laptop it is a window in the middle instead; Escape closes it.
  * On iPhone the keyboard covers the bottom of the screen without resizing the page, so the sheet
  * follows the visible area (window.visualViewport) and stays above the keyboard.
  */
@@ -46,6 +48,12 @@ export default function Sheet({ title, onClose, children }: { title?: string; on
       vv?.removeEventListener('scroll', fit)
       s?.removeEventListener('focusin', onFocus)
     }
+  }, [])
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
   }, [])
 
   // Drag to close. Written straight to the element, so the sheet stays under the finger.
@@ -118,7 +126,7 @@ export default function Sheet({ title, onClose, children }: { title?: string; on
         document.body.append(back)
         const timing = { duration: 350, easing: EASE, fill: 'forwards' } as const
         back.animate({ backgroundColor: [colour, 'rgba(0, 0, 0, 0)'] }, timing)
-        el.animate({ transform: [`translateY(${from}px)`, 'translateY(100%)'] }, timing).finished.finally(() => back.remove())
+        el.animate(matchMedia(DESKTOP).matches ? { transform: ['none', 'translateY(12px) scale(.98)'], opacity: [1, 0] } : { transform: [`translateY(${from}px)`, 'translateY(100%)'] }, timing).finished.finally(() => back.remove())
       })
     }
   }, [])
