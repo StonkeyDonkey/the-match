@@ -3,8 +3,9 @@ import { Face } from '../components/Avatar'
 import Icon from '../components/Icon'
 import Mascot from '../components/Mascot'
 import Sheet from '../components/Sheet'
+import { useDragToDay } from '../drag'
 import { matching, type Match } from '../match'
-import { countdown, fromIso, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
+import { countdown, daysOf, fromIso, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
 import { Code, dayOf } from '../schedule'
 import { useStore } from '../store'
 
@@ -85,9 +86,9 @@ export default function Plan() {
   )
 }
 
-function TickRow({ i, note, onTick, children }: { i: Item; note?: string; onTick?: () => void; children?: ReactNode }) {
+function TickRow({ i, note, onTick, drag, children }: { i: Item; note?: string; onTick?: () => void; drag?: boolean; children?: ReactNode }) {
   return (
-    <div className="topic-line">
+    <div className="topic-line" data-id={drag ? i.id : undefined}>
       <button className="tick" role="checkbox" aria-checked={i.done} disabled={!onTick} onClick={onTick}>
         <span className={i.done ? 'box all' : 'box'}>{i.done && <Icon name="check" size={16} />}</span>
         <span className={i.done ? 'topic-name read' : 'topic-name'}>{i.topic}{note && <small>{note}</small>}</span>
@@ -102,7 +103,8 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
   const [sheet, setSheet] = useState<'' | 'dates' | 'remove' | 'cards'>('')
   const [moving, setMoving] = useState<Item | null>(null)
   const rest = plans.rest(session!.user), left = b.items.length - b.done, over = today > b.end && left > 0
-  const days = useMemo(() => { const m = new Map<number, Item[]>(); for (const i of b.items) m.set(i.day, [...(m.get(i.day) || []), i]); return [...m] }, [b])
+  const move = (id: string, day: number) => recordPlan([['move:' + id, [day]]])
+  const dragging = useDragToDay(move)
   // Topics of the decks here that seem to belong to this block and aren't all ticked.
   const extra = useMemo(() => decks.flatMap((deck) => matching(deck.name, deck.topics, b.name).filter((m) => m.topic.cards.some((c) => !chosen.get(deck.id)!.has(c))).map((m) => ({ ...m, deck: deck.id }))), [decks, chosen, b.name])
 
@@ -130,13 +132,15 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           </div>
         </section>
       )}
-      </div><div className="days">
-      {days.map(([day, items]) => (
-        <section key={day}>
+      </div><div className="days" ref={dragging}>
+      {left > 0 && <p className="muted hint">To move a topic, hold it and drag it to another day.</p>}
+      {daysOf(b, today, rest).map(([day, items]) => (
+        <section key={day} data-day={day}>
           <h3>{day === today ? 'Today' : sayDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-          <div className="list">
+          <div className={items.length ? 'list' : 'list free'}>
+            {!items.length && <p className="empty">Nothing planned</p>}
             {items.map((i) => (
-              <TickRow key={i.id} i={i} onTick={() => recordPlan([['done:' + i.id, i.done ? null : [1]]])}>
+              <TickRow key={i.id} i={i} drag={!i.done} onTick={() => recordPlan([['done:' + i.id, i.done ? null : [1]]])}>
                 {!i.done && <button className="expand" aria-label={`Move ${i.topic}`} onClick={() => setMoving(i)}><Icon name="more" size={20} /></button>}
               </TickRow>
             ))}
@@ -154,7 +158,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           <button className="button wide red" onClick={() => { onBack(); recordPlan([['block:' + b.name, null]]) }}>Remove block</button>
         </Sheet>
       )}
-      {moving && <Move i={moving} onClose={() => setMoving(null)} onMove={(day) => { recordPlan([['move:' + moving.id, [day]]]); setMoving(null) }} />}
+      {moving && <Move i={moving} onClose={() => setMoving(null)} onMove={(day) => { move(moving.id, day); setMoving(null) }} />}
     </>
   )
 }

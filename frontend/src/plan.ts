@@ -58,6 +58,14 @@ export function spread(n: number, start: number, end: number, rest: number[]): n
   return Array.from({ length: n }, (_, i) => days[Math.floor((i * days.length) / n)])
 }
 
+/** A block's days with their topics. Coming study days with nothing on them are included, so a topic can be dropped there. */
+export function daysOf(b: Block, today: number, rest: number[]): [day: number, items: Item[]][] {
+  const days = new Map<number, Item[]>()
+  if (b.done < b.items.length) for (let d = Math.max(b.start, today); d <= b.end; d++) if (!rest.includes(weekday(d))) days.set(d, [])
+  for (const i of b.items) days.set(i.day, [...(days.get(i.day) || []), i])
+  return [...days].sort((x, y) => x[0] - y[0])
+}
+
 /** Behind: planned days before today with something left. Ahead: coming days already finished. */
 function pace(items: Item[], today: number): { behind: number; ahead: number } {
   const left = new Set(items.filter((i) => !i.done).map((i) => i.day))

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { matching } from './match.ts'
-import { countdown, fromIso, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
+import { countdown, daysOf, fromIso, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
 import { dayOf } from './schedule.ts'
 
 const day = fromIso('2027-01-04') // a Monday
@@ -39,6 +39,13 @@ p.add('1', replan(b.items, day + 3, day + 5, []).map(([k, v]) => [50, k, v]))
 b = p.blocks('1', outline, day + 3)[0]
 assert.deepEqual(b.items.map((i) => [i.topic, i.day - day]), [['a', 0], ['b', 3], ['c', 3], ['d', 4], ['e', 4], ['f', 5]])
 assert.equal(status(b, day + 3), 'On track')
+
+// The days of a block: free ones to drop on, but no rest days and none that have passed.
+const shape = (today: number, rest: number[], ...e: PlanEv[]) => daysOf(make(block, ...e).blocks('1', outline, today)[0], today, rest).map(([d, items]) => [d - day, items.map((i) => i.topic).join('')])
+const moved: PlanEv[] = [[20, 'move:Endocrine::b', [day]], [21, 'move:Endocrine::d', [day + 8]]]
+assert.deepEqual(shape(day, [], ...moved), [[0, 'ab'], [1, ''], [2, 'c'], [3, ''], [4, 'e'], [5, 'f'], [8, 'd']])
+assert.deepEqual(shape(day + 2, [weekday(day + 3)], ...moved), [[0, 'ab'], [2, 'c'], [4, 'e'], [5, 'f'], [8, 'd']])
+assert.deepEqual(shape(day, [], ...moved, ...done('a', 'b', 'c', 'd', 'e', 'f')).length, 5, 'finished: nothing left to drop')
 
 // Phone and laptop, any order and twice: the newest value wins. People stay apart. Removing works.
 const one: PlanEv[] = [block, [5, 'rest', [5]], [7, 'done:Endocrine::a', [1]]], two: PlanEv[] = [[6, 'rest', [6]], [8, 'done:Endocrine::a', null]]
