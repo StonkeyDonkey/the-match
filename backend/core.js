@@ -28,14 +28,16 @@ function safeEqual(a, b) {
   return diff === 0;
 }
 
-/** Study events from a phone: [time, card or topic, code, undone time]. Returns them as one cell of text. */
+/** Study events from a phone: [time, card or topic, code, undone time or a setting's number]. Returns them as one cell of text. */
 function packEvents(list) {
   if (!Array.isArray(list) || list.length > MAX_EVENTS) throw apiErr('bad_input');
   var isTime = function (t) { return typeof t === 'number' && isFinite(t) && t > 0 && Math.floor(t) === t; };
   list.forEach(function (e) {
     var ok = Array.isArray(e) && isTime(e[0]) && typeof e[1] === 'string' && e[1].length > 0 && e[1].length <= 1000 &&
-      typeof e[2] === 'number' && e[2] >= 0 && e[2] <= 9 && Math.floor(e[2]) === e[2] &&
-      (e[2] === 0 ? e.length === 4 && isTime(e[3]) : e.length === 3);
+      typeof e[2] === 'number' && e[2] >= 0 && e[2] <= 10 && Math.floor(e[2]) === e[2] &&
+      (e[2] === 0 ? e.length === 4 && isTime(e[3])
+        : e[2] === 10 ? e.length === 4 && e[1] === 'new-per-day' && typeof e[3] === 'number' && e[3] >= 0 && e[3] <= 500 && Math.floor(e[3]) === e[3]
+        : e.length === 3);
     if (!ok) throw apiErr('bad_input');
   });
   var text = JSON.stringify(list);

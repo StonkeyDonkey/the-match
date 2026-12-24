@@ -2,12 +2,14 @@
 // So a phone and a laptop that were both offline can simply join their lists.
 import { createEmptyCard, fsrs, State, type Card, type Grade } from 'ts-fsrs'
 
-export const Code = { undo: 0, forgot: 1, hard: 2, got: 3, easy: 4, pause: 5, resume: 6, skip: 7, tick: 8, untick: 9 } as const
+export const Code = { undo: 0, forgot: 1, hard: 2, got: 3, easy: 4, pause: 5, resume: 6, skip: 7, tick: 8, untick: 9, newPerDay: 10 } as const
 export const eventId = (e: Ev) => `${e[0]}|${e[1]}|${e[2]}`
-/** [time in ms, card key (or topic path for ticks), code, for undo: the time of the undone event] */
+/** [time in ms, card key (or topic path for ticks), code, for undo: the time of the undone event, for newPerDay: the number] */
 export type Ev = [t: number, key: string, code: number, ref?: number]
 
-export const NEW_PER_DAY = 20
+export const NEW_PER_DAY = 20 // until someone picks their own number
+export const NEW_KEY = 'new-per-day'
+const MISSES = 3, RIGHT_AGAIN = 3
 const LONGEST_WAIT = 60 // days, so everything keeps coming back before the exam
 const STEP = '10m'
 const AHEAD = 20 * 60e3 // with nothing else to do, a "10 min" card may come up this much early
@@ -28,6 +30,7 @@ export class Progress {
   private states = new Map<string, CardState>()
   private ticks = new Map<string, Ev>()
   private seen = new Set<string>()
+  private perDay: Ev | null = null
   /** Grows with every tick or untick, so the list of chosen cards is only rebuilt when it must be. */
   tickCount = 0
 
@@ -39,6 +42,7 @@ export class Progress {
     })
     for (const e of fresh) {
       const key = e[1]
+      if (e[2] === Code.newPerDay) { if (!this.perDay || e[0] > this.perDay[0]) this.perDay = e; continue }
       if (e[2] >= Code.tick) {
         this.tickCount++
         const old = this.ticks.get(key)
@@ -72,6 +76,8 @@ export class Progress {
     return s
   }
 
+  get newPerDay(): number { return this.perDay?.[3] ?? NEW_PER_DAY }
+
   /** The latest tick or untick of a topic. */
   tick(path: string): Ev | undefined { return this.ticks.get(path) }
 
@@ -95,6 +101,8 @@ export class Progress {
 export type Queue<T> = {
   /** What to show now, or null. */
   next: T | null
+  /** The one after it, so it can be made ready. */
+  then: T | null
   /** How many are left today, counting ones that come back in a few minutes. */
   left: number
   review: number
@@ -103,24 +111,50 @@ export type Queue<T> = {
   waitUntil: number | null
 }
 
-export function buildQueue<T extends { key: string }>(p: Progress, cards: Iterable<T>, now: number): Queue<T> {
+/** `topic` shares the day's new cards out evenly, so a second topic doesn't wait for the first to be finished. */
+export function buildQueue<T extends { key: string; topic?: string }>(p: Progress, cards: Iterable<T>, now: number): Queue<T> {
   const today = dayOf(now), learning: [number, T][] = [], review: [number, T][] = [], fresh: T[] = [], seen = new Set<string>()
-  const room = Math.max(0, NEW_PER_DAY - p.startedOn(now))
+  const room = Math.max(0, p.newPerDay - p.startedOn(now))
+  const topics = new Map<string, { started: number; cards: T[] }>()
   for (const c of cards) {
     const s = p.state(c.key)
-    if (s.paused || s.skipped === today || (!s.card && fresh.length >= room)) continue
+    let topic = topics.get(c.topic || '')
+    if (!topic) topics.set(c.topic || '', topic = { started: 0, cards: [] })
+    if (s.paused || s.skipped === today || (!s.card && topic.cards.length >= room)) continue
     if (seen.has(c.key)) continue // the same card in two decks counts once
     seen.add(c.key)
-    if (!s.card) { fresh.push(c); continue }
+    if (!s.card) { topic.cards.push(c); continue }
+    const began = s.answers[0][0]
+    if (began > now - 864e5 && dayOf(began) === today) topic.started++
     const due = s.card.due.getTime()
     if (s.card.state === State.Review) { if (dayOf(due) <= today) review.push([due, c]) }
     else if (dayOf(due) <= today) learning.push([due, c])
   }
+  const open = [...topics.values()].filter((t) => t.cards.length).map((t) => ({ ...t, at: 0 }))
+  while (fresh.length < room) {
+    let least = null
+    for (const t of open) if (t.at < t.cards.length && (!least || t.started + t.at < least.started + least.at)) least = t
+    if (!least) break
+    fresh.push(least.cards[least.at++])
+  }
   const soonest = (a: [number, T], b: [number, T]) => a[0] - b[0]
   learning.sort(soonest); review.sort(soonest)
   const first = learning[0]
-  const next = first && first[0] <= now ? first[1] : review[0]?.[1] || fresh[0] || (first && first[0] <= now + AHEAD ? first[1] : null)
-  return { next: next || null, left: learning.length + review.length + fresh.length, review: learning.length + review.length, fresh: fresh.length, waitUntil: !next && first ? first[0] : null }
+  const line = [...learning.filter(([due]) => due <= now), ...review].map(([, c]) => c).concat(fresh)
+  const next = line[0] || (first && first[0] <= now + AHEAD ? first[1] : null)
+  return { next, then: line[1] || null, left: learning.length + review.length + fresh.length, review: learning.length + review.length, fresh: fresh.length, waitUntil: !next && first ? first[0] : null }
+}
+
+/** Forgotten 3 times or more, and not yet right 3 times in a row since. */
+export const misses = (s: CardState) => s.answers.filter((a) => a[2] === Code.forgot).length
+export function keepsMissing(s: CardState): boolean {
+  return !s.paused && s.answers.length >= MISSES && misses(s) >= MISSES && s.answers.slice(-RIGHT_AGAIN).some((a) => a[2] === Code.forgot)
+}
+
+/** In how many days the last of the new cards will have been shown once; null when none are. */
+export function daysToStart(unseen: number, perDay: number, startedToday: number): number | null {
+  const later = unseen - Math.max(0, perDay - startedToday)
+  return later <= 0 ? 0 : perDay ? Math.ceil(later / perDay) : null
 }
 
 /** What each button would do, in words: "10 min", "2 days". */

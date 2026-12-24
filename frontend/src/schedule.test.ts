@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { chosenCards } from './chosen.ts'
-import { buildQueue, choices, Code, dayOf, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
+import { buildQueue, choices, Code, dayOf, daysToStart, keepsMissing, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
 
 const at = (s: string) => new Date(s).getTime() // local time, like the phone's own clock
 const MIN = 6e4, DAY = 864e5
@@ -27,6 +27,36 @@ assert.equal(buildQueue(p, [cards[0]], start + DAY).next, null)
 assert.equal(buildQueue(p, [cards[0]], at('2026-12-26T04:30')).next?.key, 'c0')
 // With nothing else left, a 10-minute card may come a little early, but not right away after a longer wait.
 assert.equal(buildQueue(p, [cards[1]], start + MIN).next?.key, 'c1')
+
+// Your own number of new cards a day: the latest choice counts, and 0 means none.
+let n = new Progress()
+n.add([[start + 2, NEW_KEY, Code.newPerDay, 35], [start, NEW_KEY, Code.newPerDay, 5], [start + 3, 'c0', Code.got]])
+assert.deepEqual([n.newPerDay, buildQueue(n, cards, start + 4).fresh, n.answeredOn(start)], [35, 34, 1])
+n.add([[start + 5, NEW_KEY, Code.newPerDay, 0]])
+assert.deepEqual([buildQueue(n, cards, start + 6).fresh, buildQueue(n, cards, at('2026-12-26T09:00')).next?.key], [0, 'c0'], 'cards already seen still come')
+assert.deepEqual([daysToStart(40, 20, 0), daysToStart(41, 20, 0), daysToStart(20, 20, 0), daysToStart(20, 20, 5), daysToStart(5, 0, 0), daysToStart(0, 0, 0), daysToStart(40, 20, 30)], [1, 2, 0, 1, null, 0, 2])
+
+// New cards are shared between topics, all day long, and a short topic gives its share away.
+const mixed = [...Array.from({ length: 30 }, (_, i) => ({ key: 'a' + i, topic: 'A' })), ...Array.from({ length: 30 }, (_, i) => ({ key: 'b' + i, topic: 'B' })), { key: 'z0', topic: 'Z' }]
+n = new Progress()
+const order: string[] = []
+for (let t = start; ; t++) {
+  const q = buildQueue(n, mixed, t)
+  if (!q.next || q.fresh === 0) break
+  if (order.length) assert.equal(order.at(-1), q.next.key, 'the card made ready is the one that comes')
+  order.pop(); order.push(q.next.key)
+  n.add([[t, q.next.key, Code.easy]])
+  if (q.then) order[0] = q.then.key
+}
+const begun = (l: string) => mixed.filter((c) => c.topic === l && n.state(c.key).card).length
+assert.deepEqual([begun('A'), begun('B'), begun('Z')], [10, 9, 1])
+
+// Cards you keep missing: 3 misses, until 3 right answers in a row. Undone misses don't count.
+const missed = (...codes: number[]) => { const x = new Progress(); x.add(codes.map((c, i) => [start + i * DAY, 'm', c] as Ev)); return keepsMissing(x.state('m')) }
+assert.deepEqual([missed(1, 1), missed(1, 1, 1), missed(1, 3, 1, 3, 1, 3, 3), missed(1, 1, 1, 3, 2, 3), missed(1, 1, 1, 3, 3, 3, 1), missed(3, 3, 3, 3)], [false, true, true, false, true, false])
+n = new Progress()
+n.add([[1e12, 'm', 1], [1e12 + 1, 'm', 1], [1e12 + 2, 'm', 1], [1e12 + 3, 'm', Code.undo, 1e12 + 2]])
+assert.equal(keepsMissing(n.state('m')), false)
 
 // Undo, pause, skip until tomorrow.
 p.add([[start + 5, 'c1', Code.undo, start + 1]])

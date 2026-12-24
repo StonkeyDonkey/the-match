@@ -42,10 +42,11 @@ assert.equal(sync(a, r.last).data.events.length, 0);
 assert.equal(sync(b, 0).data.events.length, 0, "one person never gets another's answers");
 assert.equal(sync(a, 9999).data.events.length, 1, 'a phone ahead of a new sheet gets everything again');
 
-for (const bad of [[[1, 'x', 10]], [['1', 'x', 1]], [[1, '', 1]], [[1, 'x', 0]], [[1, 'x', 1, 5]], [[1.5, 'x', 1]], 'text', [null], Array(501).fill([1, 'x', 1])])
+for (const bad of [[[1, 'x', 10]], [['1', 'x', 1]], [[1, '', 1]], [[1, 'x', 0]], [[1, 'x', 1, 5]], [[1, 'x', 10, 5]], [[1, 'new-per-day', 10, -1]], [[1, 'new-per-day', 10, 2.5]], [[1, 'new-per-day', 10, 501]], [[1, 'x', 11]], [[1.5, 'x', 1]], 'text', [null], Array(501).fill([1, 'x', 1])])
   assert.equal(sync(a, 0, bad).error, 'bad_input', JSON.stringify(bad).slice(0, 40));
 assert.equal(sync(a, 0, Array(100).fill([1, 'x'.repeat(900), 8])).error, 'too_big');
 
+assert.ok(sync(b, 0, [[1, 'new-per-day', 10, 0], [2, 'new-per-day', 10, 40]]).ok, 'new cards a day');
 for (let i = 0; i < 700; i++) sync(a, 1e9, [[i + 1, 'k', 3]]);
 let after = 0, got = 0, trips = 0;
 do { r = sync(a, after).data; after = r.last; got += r.events.length; trips++; } while (r.more);

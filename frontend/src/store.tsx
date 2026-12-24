@@ -7,7 +7,7 @@ import { cardReady, loadDecks, loadSaved, removeDeck, removePictures, runJob, st
 import type { Step } from './deck/apkg'
 import { Code, eventId, Progress, type Ev } from './schedule'
 
-export type StudyCard = { key: string; deck: Deck; k: number }
+export type StudyCard = { key: string; deck: Deck; k: number; topic: string }
 export type Saving = { id: string; done: number; total: number }
 
 type Store = {
@@ -189,9 +189,13 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
   const { cards, waiting } = useMemo(() => {
     const cards: StudyCard[] = []
     let waiting = 0
-    for (const deck of decks) for (const k of [...chosen.get(deck.id)!].sort((a, b) => a - b)) {
-      if (cardReady(deck, k)) cards.push({ key: deck.keys[k], deck, k })
-      else waiting++
+    for (const deck of decks) {
+      const topicOf = new Map<number, string>()
+      for (const t of deck.topics) for (const k of chosenCards([t], progress)) if (!topicOf.has(k)) topicOf.set(k, t.name)
+      for (const k of [...chosen.get(deck.id)!].sort((a, b) => a - b)) {
+        if (cardReady(deck, k)) cards.push({ key: deck.keys[k], deck, k, topic: topicOf.get(k)! })
+        else waiting++
+      }
     }
     return { cards, waiting }
   }, [decks, chosen])

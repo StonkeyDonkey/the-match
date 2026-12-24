@@ -37,7 +37,7 @@ What are you studying?
 [ ] Renal                  910 cards
 
 New cards a day:  [ 40 ]
-Suggested: 38, to finish Endocrine by 20 January
+You'll have seen every ticked card by 20 January
 ```
 
 (Card numbers for Endocrine and Renal are invented.)
@@ -61,7 +61,8 @@ Endocrine                      23 left
 
 - Each button shows when the card will return. Those are real first-answer times from the test.
 - A menu on each card has **Pause this card**, **Skip until tomorrow** and **Undo**.
-- **Cards you keep missing** is a list of cards forgotten several times, for extra practice.
+- **Cards you keep missing** lists cards forgotten 3 times or more, for extra practice. A card leaves once it's right 3 times in a row in the daily cards. Practice never changes when a card comes back.
+- New cards are shared evenly between the ticked topics.
 - No card waits longer than 60 days, so cards keep returning before the exam. **(my call)**
 - The day changes at 4 am, so late-night study counts for the day before. **(my call)**
 
@@ -147,7 +148,7 @@ Each phase works on real devices before the next begins.
 
 1. **Deck test:** done, except a real AnKing file.
 2. **Flashcards:** your login, add deck, tick systems, study with a fixed 20 new cards a day, offline, progress backup. *Done when* you study the pharmacology deck on iPhone and Mac for three days with matching progress, and it opens on one Windows laptop.
-3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. *Done when* a real AnKing file works on one iPhone.
+3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. Built. A number suggested from a deadline comes with the planner. *Done when* a real AnKing file works on one iPhone.
 4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. *Done when* each of you has a real plan in it.
 5. **Hub:** partners' progress, board, nudges, notifications. *Done when* a nudge reaches an iPhone and a Windows laptop.
 6. **Automatic reminders:** evening reminder, two-day alert, exam countdown.

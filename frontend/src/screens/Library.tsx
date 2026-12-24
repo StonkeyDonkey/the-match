@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import CardList from '../components/CardList'
 import Mascot from '../components/Mascot'
 import Icon from '../components/Icon'
 import Sheet from '../components/Sheet'
@@ -64,7 +65,8 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
   const spare = useMemo(() => unused(deck, on), [deck, on])
   const need = useMemo(() => stillNeeded(deck, on), [deck, on])
   const rest = useMemo(() => stillNeeded(deck, deck.keys.keys()), [deck])
-  const paused = useMemo(() => deck.keys.filter((k) => progress.state(k).paused), [deck, progress, version])
+  const [listing, setListing] = useState(false)
+  const paused = useMemo(() => deck.keys.flatMap((key, k) => (progress.state(key).paused ? [{ key, k, deck }] : [])), [deck, progress, version])
   const broken = useMemo(() => deck.missing.length + deck.saved.chunk.reduce((n, c) => n + (c === BROKEN ? 1 : 0), 0), [deck])
   const mine = saving?.id === deck.id ? saving : null
 
@@ -114,10 +116,16 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
       )}
 
       {paused.length > 0 && (
-        <section className="panel">
+        <section className="panel spread">
           <strong>{paused.length} paused {paused.length === 1 ? 'card' : 'cards'}</strong>
-          <button className="button soft" onClick={() => paused.forEach((k) => record(k, Code.resume))}>Resume all</button>
+          <button className="button soft" onClick={() => setListing(true)}>See {paused.length === 1 ? 'it' : 'them'}</button>
         </section>
+      )}
+      {listing && paused.length > 0 && (
+        <Sheet title="Paused cards" onClose={() => setListing(false)}>
+          <CardList cards={paused} action="Resume" onAction={(c) => record(c.key, Code.resume)} />
+          <button className="button soft wide" onClick={() => paused.forEach((c) => record(c.key, Code.resume))}>Resume all</button>
+        </Sheet>
       )}
       {(broken > 0 || deck.web > 0 || deck.skipped > 0) && (
         <section className="panel facts">
