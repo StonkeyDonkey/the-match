@@ -22,7 +22,7 @@ export default defineConfig({
         ],
       },
       // The whole app is cached, card database included, so it opens and studies offline.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,wasm}'], navigateFallback: 'index.html' },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,wasm}'], navigateFallback: 'index.html', importScripts: ['push-sw.js'] },
     }),
   ],
 })

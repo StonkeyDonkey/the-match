@@ -15,7 +15,7 @@ const ios = /iPhone|iPad/.test(navigator.userAgent)
 const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
 export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStudy: (practice?: StudyCard[]) => void; onLibrary: (deck?: string) => void; onPlan: () => void; onAccount: () => void }) {
-  const { decks, cards, chosen, waiting, progress, version, saving, unsent, syncProblem, session, plans, outline } = useStore()
+  const { decks, cards, chosen, waiting, progress, version, saving, unsent, syncProblem, session, plans, outline, recordPlan, synced } = useStore()
   const [now, setNow] = useState(Date.now)
   const [sheet, setSheet] = useState<'' | 'new' | 'missing'>('')
   useEffect(() => {
@@ -41,6 +41,17 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
 
   const today = dayOf(now)
   const plan = useMemo(() => (session && outline ? plans.blocks(session.user, outline.blocks, today).filter((b) => b.start <= today && b.done < b.items.length) : []), [plans, session, outline, today, version])
+
+  // Tells the partners how many cards are done: a number, never which ones. Written only when it grows, so two
+  // devices with different decks don't keep correcting each other. Today isn't on screen while studying, so this runs after.
+  useEffect(() => {
+    if (!session || !synced || !cards.length) return
+    const changes: [string, number[]][] = [], before = plans.get(session.user, 'day:' + today), last = plans.get(session.user, 'day:' + (today - 1))
+    if (!before || done > before[0]) changes.push(['day:' + today, [done, done + q.left]])
+    const missed = progress.answeredOn(now - 864e5) // the app may have been closed in the middle of studying
+    if (missed > (last?.[0] || 0)) changes.push(['day:' + (today - 1), last && last.length > 1 ? [missed, Math.max(missed, last[1])] : [missed]])
+    recordPlan(changes)
+  }, [session, synced, version, today])
 
   const deckWaiting = waiting ? decks.find((d) => [...chosen.get(d.id)!].some((k) => !cardReady(d, k))) : undefined
   const share = done + q.left ? done / (done + q.left) : 0

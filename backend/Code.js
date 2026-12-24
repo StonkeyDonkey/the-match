@@ -28,6 +28,13 @@ function route_(req) {
     case 'logout': return logout_(req);
     case 'sync': return sync_(user, req);
     case 'outline': return outline_();
+    case 'addPhoto': return addPhoto_(user, req.data);
+    case 'photo': return photo_(req.id);
+    case 'dropPhoto': return dropPhoto_(user, req.id);
+    case 'notify': return notifyInfo_();
+    case 'notifyOn': return notifyOn_(user, req);
+    case 'notifyOff': return notifyOff_(user, String(req.endpoint));
+    case 'notifyTest': return sendPush_(user, 'The Match', 'Notifications work on this device.');
     default: throw apiErr('unknown_action');
   }
 }
@@ -48,7 +55,8 @@ function sync_(user, req) {
   // Plans are for all three to see. Whose it is comes from the login.
   if (planCell) withLock_(function () { plan.appendRow([nowIso_(), device, "'" + user, planCell]); });
   page = page_(plan, req.planAfter, 3, 2);
-  out.plan = { rows: page.rows.map(function (r) { return [String(r[0]).replace(/^'/, ''), String(r[1])]; }), last: page.last, more: page.more };
+  out.plan = { rows: page.rows.map(function (r) { var from = String(r[0]).replace(/^'/, ''); return [from, from === user ? String(r[1]) : hideNudges(String(r[1]), user)]; }), last: page.last, more: page.more };
+  if (planCell) announce_(user, req.plan);
   return out;
 }
 
@@ -58,6 +66,41 @@ function page_(sheet, seen, column, width) {
   if (after > end) after = 1; // the sheet was replaced: send everything again
   var last = Math.min(end, after + PAGE_ROWS);
   return { rows: last > after ? sheet.getRange(after + 1, column, last - after, width).getValues() : [], last: last, more: last < end };
+}
+
+/**
+ * Board photos, already small (see photos.ts), as text in a private tab: that needs no access to the owner's Drive.
+ * An id is the row plus something nobody can guess.
+ * shortcut: a sheet gets slow to open past roughly 500 photos, move them to Drive then.
+ */
+function addPhoto_(user, data) {
+  data = String(data || '');
+  if (data.length > MAX_PHOTO || !/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data)) throw apiErr('bad_input'); // a JPEG
+  var secret = randomId_(), row = [secret, "'" + user];
+  for (var i = 0; i < data.length; i += PHOTO_CELL) row.push("'" + data.slice(i, i + PHOTO_CELL));
+  return withLock_(function () {
+    var sheet = sheet_('Photos');
+    sheet.appendRow(row);
+    return { id: sheet.getLastRow() + '-' + secret };
+  });
+}
+
+function photoRow_(id) {
+  var parts = String(id).split('-'), n = Math.floor(Number(parts[0])), sheet = sheet_('Photos');
+  if (!(n > 1) || n > sheet.getLastRow()) throw apiErr('no_photo');
+  var range = sheet.getRange(n, 1, 1, 2 + Math.ceil(MAX_PHOTO / PHOTO_CELL)), values = range.getValues()[0];
+  if (!parts[1] || !safeEqual(values[0], parts[1])) throw apiErr('no_photo');
+  return { range: range, user: String(values[1]).replace(/^'/, ''), data: values.slice(2).map(function (c) { return String(c).replace(/^'/, ''); }).join('') };
+}
+
+function photo_(id) { return { data: photoRow_(id).data }; }
+
+/** The row stays, empty, because ids are row numbers. */
+function dropPhoto_(user, id) {
+  var photo = photoRow_(id);
+  if (photo.user !== user) throw apiErr('bad_input');
+  photo.range.setValues([photo.range.getValues()[0].map(function () { return ''; })]);
+  return null;
 }
 
 /** The First Aid tab: one column per block, its topics below the name. */
@@ -173,7 +216,7 @@ function sha256_(text) {
 /** Makes the tabs and the invite links. Safe to run again: it only adds what is missing. */
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var tabs = { People: ['id', 'name', 'invite link (works once)'], Sessions: ['tokenHash', 'user', 'device', 'since', 'signedOut'], Plan: ['savedAt', 'device', 'user', 'plan'] };
+  var tabs = { People: ['id', 'name', 'invite link (works once)'], Sessions: ['tokenHash', 'user', 'device', 'since', 'signedOut'], Plan: ['savedAt', 'device', 'user', 'plan'], Photos: ['id', 'user', 'photo, as text'] };
   USERS.forEach(function (u) { tabs['Study ' + u] = ['savedAt', 'device', 'events']; });
   var isNew = !ss.getSheetByName('People');
   Object.keys(tabs).forEach(function (name) {
@@ -210,7 +253,10 @@ function onOpen() {
 }
 
 /** The first click makes Google ask the owner for permission, which the web app needs too. */
-function turnOn() { SpreadsheetApp.getUi().alert('The Match is on.'); }
+function turnOn() {
+  PropertiesService.getScriptProperties().setProperty('PUSH_READY', '1');
+  SpreadsheetApp.getUi().alert('The Match is on, and it can send notifications.');
+}
 
 /** Whoever opens the new link picks a new PIN. The old PIN works until then. */
 function newInvite() {

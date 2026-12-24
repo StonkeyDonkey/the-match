@@ -1,7 +1,9 @@
 // Study plans. Each is a set of small settings (a block's dates, a topic done, a topic moved); the newest
 // value of each wins, so a phone and a laptop that were both offline can simply join theirs.
 // Days are whole numbers, as in dayOf().
-export type PlanEv = [t: number, key: string, value: number[] | null]
+export type PlanEv = [t: number, key: string, value: PlanValue | null]
+/** Numbers for plans and card totals, words for the board (see hub.ts). */
+export type PlanValue = number[] | string[]
 export type Outline = { people: { id: string; name: string }[]; blocks: { name: string; topics: string[] }[] }
 export type Item = { id: string; topic: string; block: string; day: number; done: boolean }
 export type Block = { name: string; start: number; end: number; items: Item[]; done: number; behind: number; ahead: number }
@@ -27,7 +29,9 @@ export class Plans {
     })
   }
 
-  get(user: string, key: string): number[] | null { return this.of.get(user)?.get(key)?.[2] || null }
+  get(user: string, key: string): number[] | null { return (this.of.get(user)?.get(key)?.[2] as number[]) || null }
+  /** Everything of a person that starts with `prefix` and wasn't removed. */
+  all(user: string, prefix: string): PlanEv[] { return [...(this.of.get(user)?.values() || [])].filter((e) => e[2] && e[1].startsWith(prefix)) }
   rest(user: string): number[] { return this.get(user, 'rest') || [] }
 
   blocks(user: string, outline: Outline['blocks'], today: number): Block[] {

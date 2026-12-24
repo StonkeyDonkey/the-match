@@ -1,8 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, API_URL, loadSession, saveSession, type Session } from './api'
 import Icon, { type IconName } from './components/Icon'
+import Notify from './components/Notify'
 import Sheet from './components/Sheet'
 import Library from './screens/Library'
+import { news, SEEN } from './hub'
+import { connectPush, disconnectPush } from './push'
+import Hub from './screens/Hub'
 import Login from './screens/Login'
 import Plan from './screens/Plan'
 import Study from './screens/Study'
@@ -26,25 +30,30 @@ export default function App() {
   return <StoreProvider key={session?.token} session={session} onSignedOut={signedOut}><Shell onSignOut={signedOut} /></StoreProvider>
 }
 
-type Tab = 'today' | 'plan' | 'library'
-const TABS: [Tab, string, IconName][] = [['today', 'Today', 'today'], ['plan', 'Plan', 'plan'], ['library', 'Library', 'library']]
+type Tab = 'today' | 'plan' | 'hub' | 'library'
+const TABS: [Tab, string, IconName][] = [['today', 'Today', 'today'], ['plan', 'Plan', 'plan'], ['hub', 'Hub', 'hub'], ['library', 'Library', 'library']]
 
 function Shell({ onSignOut }: { onSignOut: () => void }) {
-  const { loaded, toast } = useStore()
+  const { loaded, toast, session, plans, outline, version } = useStore()
   const [tab, setTab] = useState<Tab>('today')
   const [deck, setDeck] = useState<string>()
   const [studying, setStudying] = useState<boolean | StudyCard[]>(false) // a list means extra practice
   const [account, setAccount] = useState(false)
   const go = (t: Tab, d?: string) => { setTab(t); setDeck(d); scrollTo(0, 0) }
 
+  useEffect(() => { if (session) connectPush(session.token).catch(() => {}) }, [session])
+  // Counted for the tab's badge; looking at the hub marks everything as seen on this device.
+  const latest = session && outline ? news(plans, outline.people.map((p) => p.id), session.user, Number(localStorage.getItem(SEEN))) : []
+  useEffect(() => { if (tab === 'hub' && latest.length) localStorage.setItem(SEEN, String(Math.max(...latest.map((e) => e[0])))) }, [tab, version])
+
   if (!loaded) return null
   return (
     <div className="app">
       <main inert={!!studying}>
-        {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onPlan={() => go('plan')} onAccount={() => setAccount(true)} /> : tab === 'plan' ? <Plan /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
+        {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onPlan={() => go('plan')} onAccount={() => setAccount(true)} /> : tab === 'plan' ? <Plan /> : tab === 'hub' ? <Hub /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
       </main>
       <nav className="tabs" inert={!!studying}>
-        {TABS.map(([id, name, icon]) => <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span></button>)}
+        {TABS.map(([id, name, icon]) => <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span>{id === 'hub' && tab !== 'hub' && latest.length > 0 && <b className="badge" aria-label={`${latest.length} new`}>{Math.min(latest.length, 99)}</b>}</button>)}
       </nav>
       {studying && <Study practice={studying === true ? undefined : studying} onClose={() => setStudying(false)} />}
       {account && <Account onClose={() => setAccount(false)} onSignOut={onSignOut} />}
@@ -62,6 +71,7 @@ function Account({ onClose, onSignOut }: { onClose: () => void; onSignOut: () =>
   // Only offered once the server has everything, because this clears progress from the device.
   const signOut = async () => {
     setBusy(true)
+    await disconnectPush(session.token)
     api.logout(session.token).catch(() => {})
     await clearProgress()
     onSignOut()
@@ -69,6 +79,7 @@ function Account({ onClose, onSignOut }: { onClose: () => void; onSignOut: () =>
   return (
     <Sheet title={session.name} onClose={onClose}>
       <p className="muted">{unsent ? `${unsent} ${unsent === 1 ? 'change hasn’t' : 'changes haven’t'} synced yet. ` : 'Everything is synced. '}{syncProblem === 'offline' ? 'You’re offline.' : ''}</p>
+      <Notify />
       <button className="button soft wide" onClick={() => syncNow()}>Sync now</button>
       <button className="button soft wide" disabled={busy || unsent > 0} onClick={signOut}>Sign out</button>
       {unsent > 0 && <p className="muted small">You can sign out once everything is synced.</p>}

@@ -172,10 +172,53 @@ button:disabled { opacity: .38; cursor: default; }
 .person-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 18px; }
 .person-line strong { color: var(--who); }
 
+/* ---------- hub ---------- */
+.mate { display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
+.mate > div, .poke > div { flex: 1; min-width: 0; }
+.mate small { display: block; margin-top: 1px; }
+.mate .late { color: light-dark(#8a5700, #ffd58a); }
+.mate .button, .poke .button { flex: none; min-height: 44px; padding: 0 16px; }
+.week { display: flex; gap: 5px; margin-top: 8px; }
+.week i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--who); opacity: .45; }
+.week .some { opacity: 1; background: linear-gradient(to top, var(--who) 50%, transparent 50%); }
+.week .full { opacity: 1; background: var(--who); }
+.poke { display: flex; align-items: center; gap: 14px; padding: 16px 18px; margin-bottom: 12px; border-radius: var(--radius); background: var(--card); box-shadow: inset 0 0 0 2px var(--who), var(--shadow); }
+.poke p { overflow-wrap: anywhere; }
+.compose { display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 14px; margin-top: 0; color: var(--muted); }
+.compose span:nth-child(2) { flex: 1; }
+.compose .icon { color: var(--blue); }
+.post { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px 8px; margin-top: 14px; }
+.by { display: flex; align-items: center; gap: 12px; }
+.by strong { display: block; color: var(--who); line-height: 1.2; }
+.post-text { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.photo { position: relative; display: block; width: 100%; margin-top: 12px; border-radius: 18px; overflow: hidden; background: var(--fill); }
+.photo img { display: block; width: 100%; max-height: 460px; object-fit: contain; }
+.photo.wait { min-height: 180px; display: grid; place-items: center; padding: 18px; text-align: center; color: var(--muted); }
+.photo .round { position: absolute; top: 10px; right: 10px; background: rgb(0 0 0 / .6); color: #fff; }
+.likes { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.likes button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border-radius: 99px; background: var(--fill); font-size: 1.05rem; }
+.likes b { font: 600 .9rem var(--round); }
+.likes [aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--blue); }
+.said { margin-top: 6px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.post .link { display: inline-flex; align-items: center; gap: 7px; margin-left: -8px; }
+.thread > div { position: relative; padding: 12px 40px 12px 0; }
+.thread > div + div { border-top: 1px solid var(--line); }
+.thread p { margin: 6px 0 0 52px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.thread .link { position: absolute; top: 8px; right: -10px; display: grid; place-items: center; color: var(--muted); }
+.say { display: flex; gap: 10px; margin-top: 14px; }
+.sheet .say .button { margin: 0; }
+.say input, .write { flex: 1; width: 100%; min-width: 0; min-height: 50px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--fill); color: var(--ink); font: inherit; font-size: max(16px, 1rem); }
+.write { display: block; padding: 14px 16px; resize: vertical; }
+.pair.ends { justify-content: space-between; }
+.sheet .panel.bell { background: var(--fill); box-shadow: none; }
+.sheet .panel.bell .button.soft { background: var(--card); }
+
 /* A glass capsule that floats over the page. */
-.tabs { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(var(--bottom) - 6px)); display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: light-dark(rgb(255 255 255 / .72), rgb(31 41 64 / .74)); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 .5px light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .14)), 0 0 0 .5px rgb(0 0 0 / .06), 0 12px 34px rgb(0 0 0 / .16); }
-.tabs button { width: 96px; min-height: 52px; border-radius: 999px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: .7rem; font-weight: 600; color: var(--muted); }
+.tabs { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(var(--bottom) - 6px)); display: flex; gap: 2px; width: min(100vw - 24px, 420px); padding: 5px; border-radius: 999px; background: light-dark(rgb(255 255 255 / .72), rgb(31 41 64 / .74)); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); box-shadow: inset 0 0 0 .5px light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .14)), 0 0 0 .5px rgb(0 0 0 / .06), 0 12px 34px rgb(0 0 0 / .16); }
+.tabs button { position: relative; flex: 1; min-width: 0; min-height: 52px; border-radius: 999px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: .7rem; font-weight: 600; color: var(--muted); }
 .tabs .on { background: var(--fill); color: var(--blue); }
+
+.badge { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: var(--red); color: light-dark(#fff, #2b0000); font: 700 .7rem/19px var(--round); }
 
 /* ---------- study ---------- */
 .study { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; padding: calc(var(--top) + 10px) 14px calc(var(--bottom) + 14px); gap: 14px; transition: transform .45s var(--ease), opacity .3s; }
@@ -251,5 +294,5 @@ input[type='range'] { width: 100%; height: 44px; margin: 10px 0 6px; accent-colo
   .topic-row:hover, .deck-row:hover, .tick:hover { background: var(--fill); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: .01s !important; animation: none !important; } }
-@media (prefers-reduced-transparency: reduce) { .tabs { background: var(--raised); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { .tabs { background: var(--raised); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-contrast: more) { :root { --muted: var(--ink); --line: var(--ink); } .tabs { background: var(--raised); } }

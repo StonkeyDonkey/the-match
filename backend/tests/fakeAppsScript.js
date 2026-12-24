@@ -31,13 +31,22 @@ function createContext(files = []) {
     CacheService: { getScriptCache: () => ({ get: (k) => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, remove: (k) => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
-      getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
+      getUuid: () => crypto.randomUUID(), sleep() {}, DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
       computeDigest: (_a, text) => Array.from(crypto.createHash('sha256').update(text).digest(), (b) => (b > 127 ? b - 256 : b)),
     },
+    UrlFetchApp: {
+      fetch(url, opts) {
+        const code = ctx._codes.shift() || 201;
+        if (code === 'denied') throw new Error('You do not have permission to call UrlFetchApp.fetch');
+        ctx._pushes.push({ url, headers: opts.headers, body: Buffer.from(opts.payload) });
+        return { getResponseCode: () => code, getContentText: () => 'why' };
+      },
+    },
+    _pushes: [], _codes: [],
     ContentService: { MimeType: { JSON: 1 }, createTextOutput: (text) => ({ text, setMimeType() { return this; } }) },
   };
   vm.createContext(ctx);
-  for (const f of ['core.js', 'Code.js', ...files]) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
+  for (const f of ['core.js', 'webPushLib.js', 'push.js', 'Code.js', ...files]) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
   ctx.post = (body) => {
     vm.runInContext('spreadsheet__ = null', ctx); // every request starts fresh
     return JSON.parse(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).text);

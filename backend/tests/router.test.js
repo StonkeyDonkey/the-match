@@ -61,6 +61,63 @@ const before = gs._sheets['Study 1']._rows.length;
 assert.equal(plan(a, 0, [[1, 'x', null]], { events: [[1, 'x', 3]] }).error, 'bad_input');
 assert.equal(gs._sheets['Study 1']._rows.length, before, 'nothing is half saved, so nothing is saved twice');
 
+// The board: posts, comments, reactions and card totals travel the same way. Nudges reach only their person.
+const hub = [[20, 'post:abc123', ['Hello', '']], [21, 'say:1-abc123:c0mment', ['Hi']], [22, 'like:1-abc123', ['❤️']], [23, 'day:20457', [42, 60]], [24, 'nudge:2:nudge1', ['Cards?']], [25, 'post:abc123', null]];
+r = plan(a, 0, hub).data.plan;
+assert.deepEqual(JSON.parse(r.rows.at(-1)[1]), hub, 'my own nudges stay with me');
+assert.deepEqual(JSON.parse(plan(b, 0).data.plan.rows.at(-1)[1]), hub);
+assert.ok(join('3', c3, '3333').ok);
+const c = login('3', '3333').data.token;
+assert.deepEqual(JSON.parse(plan(c, 0).data.plan.rows.at(-1)[1]).map((e) => e[0]), [20, 21, 22, 23, 25]);
+for (const bad of [['post:abc123', ['', '']], ['post:abc123', ['  ']], ['post:abc123', []], ['post:abc123', ['x'.repeat(2001)]], ['post:abc123', ['a', 'b', 'c']], ['post:abc123', [5]], ['post:AB', ['a']], ['post:abc123x"y', ['a']],
+  ['say:9-abc123:c0mment', ['a']], ['say:1-abc123:c0mment', ['']], ['like:1-abc123', ['way too long']], ['nudge:4:nudge1', ['a']], ['nudge:2:nudge1', ['x'.repeat(201)]], ['day:1', ['a']], ['day:x', [1]], ['day:1', [1, 2, 3]]])
+  assert.equal(plan(a, 0, [[30, ...bad]]).error, 'bad_input', JSON.stringify(bad).slice(0, 60));
+
+// Photos.
+const post = (token, action, more) => gs.post({ action, token, ...more });
+const jpeg = '/9j/' + 'Ab+/'.repeat(30000);
+const id = post(a, 'addPhoto', { data: jpeg }).data.id;
+assert.equal(post(b, 'photo', { id }).data.data, jpeg);
+assert.equal(post(undefined, 'photo', { id }).error, 'unauthorized');
+for (const bad of ['2-x', '2', '1-id', '99-x', 'x', undefined, '2-']) assert.equal(post(b, 'photo', { id: bad }).error, 'no_photo', String(bad));
+for (const bad of ['', 'iVBORw0KGgo', '/9j/<script>', '/9j/' + 'A'.repeat(180000), undefined]) assert.equal(post(a, 'addPhoto', { data: bad }).error, 'bad_input');
+assert.equal(post(b, 'dropPhoto', { id }).error, 'bad_input', "someone else's photo");
+assert.ok(post(a, 'dropPhoto', { id }).ok);
+assert.equal(post(b, 'photo', { id }).error, 'no_photo');
+
+// Notifications: only real push services, only the right people, each thing once, and a failure never loses a post.
+const W = require('node:vm').runInContext('WebPush', gs), bytes = (n) => require('node:crypto').randomBytes(n);
+const sub = (n, host = 'web.push.apple.com') => ({ endpoint: `https://${host}/${n}`, keys: { p256dh: W.makeKeys(bytes(48)).pub, auth: bytes(16).toString('base64url') } });
+assert.equal(post(b, 'notifyOn', { sub: sub('b', 'evil.example') }).error, 'bad_input');
+assert.equal(post(b, 'notifyOn', { sub: { endpoint: 'https://web.push.apple.com/b', keys: { p256dh: 'x', auth: 'y' } } }).error, 'bad_input');
+const subB = sub('b');
+assert.ok(post(b, 'notifyOn', { sub: subB }).ok && post(b, 'notifyOn', { sub: subB }).ok && post(c, 'notifyOn', { sub: sub('c', 'fcm.googleapis.com') }).ok);
+r = post(a, 'notify').data;
+assert.deepEqual([r.ready, r.on], [false, ['2', '3']]);
+assert.equal(post(b, 'notify').data.key, r.key, 'the sender keys never change');
+const told = () => gs._pushes.splice(0).map((p) => p.url.split('/').pop());
+plan(a, 0, [[40, 'nudge:2:nudge2', ['Go!']]]);
+assert.deepEqual(told(), ['b']);
+plan(a, 0, [[40, 'nudge:2:nudge2', ['Go!']]]);
+assert.deepEqual(told(), [], 'the same nudge sent again stays quiet');
+plan(a, 0, [[39, 'day:20458', [1, 2]], [39, 'rest', []], [41, 'post:def456', ['News']], [42, 'like:1-def456', ['👏']], [44, 'post:abc123', null], [45, 'nudge:1:nudge3', ['me']]]);
+assert.deepEqual(told(), ['b', 'c']);
+plan(b, 0, [[46, 'say:1-def456:c0mment', ['Nice']]]);
+assert.deepEqual(told(), ['c'], 'never to the person who wrote it');
+gs._codes = [410];
+plan(a, 0, [[47, 'nudge:2:nudge4', ['x']]]);
+assert.deepEqual(post(a, 'notify').data.on, ['3'], 'a device that turned them off is forgotten');
+gs._codes = ['denied', 'denied'];
+told();
+assert.ok(plan(a, 0, [[48, 'nudge:3:nudge5', ['x']]]).ok, 'before the permission is given, everything else works');
+assert.match(gs._sheets.PushLog._rows[1][3], /permission/);
+assert.equal(post(c, 'notifyTest').data.sent, true);
+for (let i = 0; i < 9; i++) post(a, 'notifyOn', { sub: sub('a' + i) });
+assert.equal(JSON.parse(gs._props.PUSH_SUBS).filter((s) => s.user === '1').length, 4);
+assert.ok(gs._props.PUSH_SUBS.length < 9000);
+post(a, 'notifyOff', { endpoint: 'https://web.push.apple.com/a8' });
+assert.ok(!gs._props.PUSH_SUBS.includes('/a8'));
+
 // First Aid topics come from the sheet, and my changes there are kept.
 assert.equal(gs.post({ action: 'outline', token: a }).error, 'not_configured');
 gs.FIRST_AID = { Endocrine: ['Insulin', 'Glucagon', 'Insulin'], Renal: [] };

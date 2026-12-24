@@ -87,7 +87,9 @@ Partner B    0 of 55 cards    Cardio: 2 days behind   [ Nudge ]
 - A board for posts and photos, with comments and reactions, as in Couple Hub.
 - **Nudge** sends a ready-made or typed message to that person's phone and laptop.
 - Notifications for nudges, posts and comments.
-- Partners see your plan and your daily card totals. They never see which cards you got wrong. **(my call)**
+- Partners see your plan, your daily card totals and the last seven days as dots. They never see which cards you got wrong. **(my call)**
+- A nudge is shown for a day, and only to the person it was sent to.
+- The Hub tab shows how many things are new since you last looked on that device.
 
 ### 6. Automatic reminders
 - An evening reminder to you if today's cards or topics aren't done.
@@ -109,7 +111,7 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 | Part | Choice |
 |---|---|
 | App | Same foundation as Couple Hub: React web app on GitHub Pages |
-| Shared data | A new Google Apps Script and Google Sheet in your account; board photos in a private Drive folder |
+| Shared data | A new Google Apps Script and Google Sheet in your account; board photos too, made small first, in a private tab |
 | Login | Each person opens a one-time invite link and picks their own PIN |
 | Look | White and blue, cute but premium. A character per person, and Matchy the letter until theirs is drawn |
 | Decks | Saved in each device's browser storage |
@@ -123,8 +125,10 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 - Answers save on the device first and stay queued until the server confirms them.
 - Undo, pause and skip are entries in the same list, so they sync the same way and nothing is deleted.
 - The server returns only answers newer than the device has, never the whole history each time.
-- Only the owner can read their answers. Partners receive daily totals (these come with the hub).
+- Only the owner can read their answers. Partners receive daily totals.
 - Plans are small settings (a block's dates, a topic done, a topic moved) in one shared tab. The newest value of each wins. Everyone can read all plans, and write only their own.
+- Posts, comments, reactions, nudges and daily totals are entries in that same shared list, so they sync and work offline the same way. Photos need the internet to post.
+- Notifications are standard web push, sent by the server (`backend/push.js`). Script Property `PUSH_KEYS` must never change: every device would have to turn them on again.
 - Deck contents are untrusted: scripts inside cards never run.
 - First Aid topic names and pages live in the private sheet's "First Aid" tab, one column per block, taken from your 2026 book. You can correct them there, but renaming a topic after ticking it starts it unticked.
 
@@ -153,7 +157,7 @@ Each phase works on real devices before the next begins.
 2. **Flashcards:** your login, add deck, tick systems, study with a fixed 20 new cards a day, offline, progress backup. *Done when* you study the pharmacology deck on iPhone and Mac for three days with matching progress, and it opens on one Windows laptop.
 3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. Built. *Done when* a real AnKing file works on one iPhone.
 4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. Built, with the topics of all 16 blocks. *Done when* each of you has a real plan in it.
-5. **Hub:** partners' progress, board, nudges, notifications. *Done when* a nudge reaches an iPhone and a Windows laptop.
+5. **Hub:** partners' progress, board, nudges, notifications. Built. Notifications wait for Google's extra permission (docs/SETUP.md, step 4). *Done when* a nudge reaches an iPhone and a Windows laptop.
 6. **Automatic reminders:** evening reminder, two-day alert, exam countdown.
 
 Exams are at the end of 2027, so this order stands. The icon is designed at the end.

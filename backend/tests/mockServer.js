@@ -4,6 +4,7 @@ const http = require('node:http');
 const { createContext } = require('./fakeAppsScript');
 const gs = createContext(require('node:fs').existsSync(__dirname + '/../firstaid.js') ? ['firstaid.js'] : []);
 gs.setup();
+gs._props.PUSH_READY = '1'; // shows the notification card; nothing is really sent
 for (const [u, pin] of [['1', '1111'], ['2', '2222']]) gs.post({ action: 'join', user: u, pin, code: gs._sheets.People._rows[u][2].split('-').pop() });
 console.log('Unused invite: #join=' + gs._sheets.People._rows[3][2].split('#join=')[1]);
 http.createServer((req, res) => {

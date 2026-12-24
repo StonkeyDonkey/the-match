@@ -33,5 +33,12 @@ export const api = {
   logout: (token: string) => call<null>({ action: 'logout', token }),
   sync: (token: string, after: number, events: Ev[], planAfter: number, plan: PlanEv[]) =>
     call<{ events: string[]; last: number; more: boolean; plan: { rows: [user: string, list: string][]; last: number; more: boolean } }>({ action: 'sync', token, after, events, planAfter, plan, device: device() }),
+  addPhoto: (token: string, data: string) => call<{ id: string }>({ action: 'addPhoto', token, data }),
+  photo: (token: string, id: string) => call<{ data: string }>({ action: 'photo', token, id }),
+  dropPhoto: (token: string, id: string) => call<null>({ action: 'dropPhoto', token, id }),
+  notify: (token: string) => call<{ key: string; ready: boolean; on: string[] }>({ action: 'notify', token }),
+  notifyOn: (token: string, sub: PushSubscriptionJSON) => call<null>({ action: 'notifyOn', token, sub }),
+  notifyOff: (token: string, endpoint: string) => call<null>({ action: 'notifyOff', token, endpoint }),
+  notifyTest: (token: string) => call<{ sent: boolean; code: number }>({ action: 'notifyTest', token }),
   outline: (token: string) => call<Outline>({ action: 'outline', token }),
 }

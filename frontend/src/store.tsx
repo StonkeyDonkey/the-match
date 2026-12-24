@@ -5,7 +5,8 @@ import { chosenCards } from './chosen'
 import { idbAddEvents, idbAll, idbClear, idbDeleteMany, idbGet, idbSet } from './db'
 import { cardReady, loadDecks, loadSaved, removeDeck, removePictures, runJob, stillNeeded, type Deck } from './deck/library'
 import type { Step } from './deck/apkg'
-import { Plans, type Outline, type PlanEv } from './plan'
+import { SEEN } from './hub'
+import { Plans, type Outline, type PlanEv, type PlanValue } from './plan'
 import { Code, eventId, Progress, type Ev } from './schedule'
 
 export type StudyCard = { key: string; deck: Deck; k: number; topic: string }
@@ -28,7 +29,9 @@ type Store = {
   plans: Plans
   /** First Aid blocks and their topics, and who is who; null until the server has sent them once. */
   outline: Outline | null
-  recordPlan: (changes: [key: string, value: number[] | null][]) => void
+  recordPlan: (changes: [key: string, value: PlanValue | null][]) => void
+  /** True once this start has heard everything from the server. */
+  synced: boolean
   addDeck: (file: File, on: (s: Step) => void) => Promise<string>
   deleteDeck: (id: string) => Promise<void>
   /** Saves pictures for the ticked topics (or all). Give the file again if the app was closed since. */
@@ -64,6 +67,7 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
   const [saving, setSaving] = useState<Saving | null>(null)
   const [unsentCount, setUnsentCount] = useState(0)
   const [syncProblem, setSyncProblem] = useState('')
+  const [synced, setSynced] = useState(false)
   const [toast, setToast] = useState('')
   const [progress] = useState(() => new Progress())
   const [plans] = useState(() => new Plans())
@@ -112,6 +116,7 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
           if (!r.more && !r.plan.more && !unsent.current.size && !planUnsent.current.size) break
         }
         setSyncProblem('')
+        setSynced(true)
       } catch (e) {
         if (e instanceof ApiError && e.message === 'unauthorized') onSignedOut()
         else setSyncProblem(e instanceof ApiError && e.message === 'offline' ? 'offline' : 'failed')
@@ -130,7 +135,7 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
     return e
   }, [progress, say])
 
-  const recordPlan = useCallback((changes: [key: string, value: number[] | null][]) => {
+  const recordPlan = useCallback((changes: [key: string, value: PlanValue | null][]) => {
     if (!session || !changes.length) return
     const t = lastTime.current = Math.max(Date.now(), lastTime.current + 1)
     const list = changes.map(([key, value]): PlanEv => [t, key, value])
@@ -239,7 +244,7 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
   }, [decks, chosen])
 
   const value: Store = {
-    session, loaded, decks, progress, version, cards, chosen, waiting, record, plans, outline, recordPlan, addDeck, deleteDeck, savePictures,
+    session, loaded, decks, progress, version, cards, chosen, waiting, record, plans, outline, recordPlan, synced, addDeck, deleteDeck, savePictures,
     hasFile: (id) => files.current.has(id), freeSpace, saving, unsent: unsentCount, syncProblem, syncNow, toast, say,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
@@ -261,5 +266,6 @@ export const OWNER = 'thematch.owner'
 export async function clearProgress() {
   await Promise.all([idbClear('events'), idbClear('unsent'), idbClear('kv'), idbClear('plan'), idbClear('planUnsent')])
   localStorage.removeItem(OWNER)
+  localStorage.removeItem(SEEN)
 }
 export { Code }
