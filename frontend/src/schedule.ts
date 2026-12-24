@@ -10,6 +10,7 @@ export type Ev = [t: number, key: string, code: number, ref?: number]
 export const NEW_PER_DAY = 20 // until someone picks their own number
 export const NEW_KEY = 'new-per-day'
 const NEW_TODAY = 'new-today:' // + the number, saved with the skip code: another number of new cards, for that day only
+const UNTIL = 'until:' // + the last study day to skip + ':' + the card, saved with the skip code: postponed for longer than today
 const MISSES = 3, RIGHT_AGAIN = 3
 const AHEAD = 20 * 60e3 // with nothing else to do, a "10 min" card may come up this much early
 
@@ -47,7 +48,7 @@ export function dayOf(t: number): number {
   return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)
 }
 
-export type CardState = { card: Card | null; answers: Ev[]; paused: boolean; skipped: number }
+export type CardState = { card: Card | null; answers: Ev[]; paused: boolean; /** The last study day it stays away. */ skipped: number }
 const FRESH: CardState = { card: null, answers: [], paused: false, skipped: -1 }
 
 export class Progress {
@@ -68,7 +69,8 @@ export class Progress {
       const id = eventId(e)
       return !this.seen.has(id) && this.seen.add(id)
     })
-    for (const e of fresh) {
+    for (let e of fresh) {
+      if (e[1].startsWith(UNTIL)) { const [, day, ...card] = e[1].split(':'); e = [e[0], card.join(':'), e[2], Number(day)] }
       const key = e[1]
       if (e[2] === Code.newPerDay) { if (!this.perDay || e[0] > this.perDay[0]) this.perDay = e; continue }
       if (key.startsWith(NEW_TODAY)) { if (!this.perToday || e[0] > this.perToday[0]) this.perToday = e; continue }
@@ -100,7 +102,7 @@ export class Progress {
       if (code === Code.undo || undone.has(t)) continue
       if (code === Code.pause) s.paused = true
       else if (code === Code.resume) { s.paused = false; s.skipped = -1 }
-      else if (code === Code.skip) s.skipped = dayOf(t)
+      else if (code === Code.skip) s.skipped = e[3] ?? dayOf(t)
       else { s.card = this.timingAt(t).next(s.card, t, code as Grade); s.answers.push(e) }
     }
     this.states.set(key, s)
@@ -170,7 +172,7 @@ export function buildQueue<T extends { key: string; topic?: string }>(p: Progres
     const s = p.state(c.key)
     let topic = topics.get(c.topic || '')
     if (!topic) topics.set(c.topic || '', topic = { started: 0, cards: [] })
-    if (s.paused || (s.skipped === today && !(full && s.card)) || (!s.card && topic.cards.length >= room)) continue
+    if (s.paused || (s.skipped >= today && !(full && s.card)) || (!s.card && topic.cards.length >= room)) continue
     if (seen.has(c.key)) continue // the same card in two decks counts once
     seen.add(c.key)
     if (!s.card) { topic.cards.push(c); continue }
@@ -195,14 +197,18 @@ export function buildQueue<T extends { key: string; topic?: string }>(p: Progres
   return { next, then: line[1] || null, left: learning.length + review.length + fresh.length, review: learning.length + review.length, fresh: fresh.length, due: [...learning, ...review].map(([, c]) => c), waitUntil: !next && first ? first[0] : null }
 }
 
-/** What to record so that this many new and seen-before cards are left today. The rest come back tomorrow. */
-export function editToday(p: Progress, cards: { key: string; topic?: string }[], now: number, fresh: number, review: number): [key: string, code: number][] {
-  const q = buildQueue(p, cards, now), all = buildQueue(p, cards, now, true), kept = new Set(q.due.map((c) => c.key))
-  return [
-    ...(fresh === q.fresh ? [] : [[NEW_TODAY + (fresh >= all.fresh ? p.newPerDay : p.startedOn(now) + fresh), Code.skip] as [string, number]]),
-    ...q.due.slice(review).map((c): [string, number] => [c.key, Code.skip]),
-    ...all.due.filter((c) => !kept.has(c.key)).slice(0, Math.max(0, review - q.due.length)).map((c): [string, number] => [c.key, Code.resume]),
-  ]
+/** In how many days a card that is due comes back: 0 is today, 1 tomorrow. */
+export const awayFor = (p: Progress, key: string, now: number) => Math.max(0, p.state(key).skipped - dayOf(now) + 1)
+
+/** What to record so that this many new cards are left today, and each seen-before card comes back in `away` days (not in there: today). */
+export function editToday(p: Progress, cards: { key: string; topic?: string }[], now: number, fresh: number, away: Map<string, number>): [key: string, code: number][] {
+  const all = buildQueue(p, cards, now, true), changes: [string, number][] = []
+  if (fresh !== buildQueue(p, cards, now).fresh) changes.push([NEW_TODAY + (fresh >= all.fresh ? p.newPerDay : p.startedOn(now) + fresh), Code.skip])
+  for (const { key } of all.due) {
+    const days = away.get(key) || 0
+    if (days !== awayFor(p, key, now)) changes.push(!days ? [key, Code.resume] : [days === 1 ? key : `${UNTIL}${dayOf(now) + days - 1}:${key}`, Code.skip])
+  }
+  return changes
 }
 
 /** Forgotten 3 times or more, and not yet right 3 times in a row since. */

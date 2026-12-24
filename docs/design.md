@@ -60,7 +60,7 @@ Endocrine                      23 left
 ```
 
 - Today and Study split what is left into **new** (never shown to you) and **seen before**, and each card says which it is.
-- **Edit** on Today sets how many new and seen-before cards are left today. The others are postponed: seen-before cards to tomorrow (the longest waiting stay), new ones to a later day. It only changes that day, and can be changed back until 4 am.
+- **Edit** on Today sets how many new and seen-before cards are left today. The others are postponed: seen-before cards to tomorrow (the longest waiting stay), new ones to a later day. **Choose specific cards** opens a page of its own with the seen-before ones, to postpone chosen cards for up to 2 weeks. A postponed card can be brought back, or postponed further, any day until then.
 - Each button shows when the card will return. Those are real first-answer times from the test.
 - A menu on each card has **Pause this card**, **Skip until tomorrow** and **Undo**.
 - **Cards you keep missing** lists cards forgotten 3 times or more, for extra practice. A card leaves once it's right 3 times in a row in the daily cards. Practice never changes when a card comes back.

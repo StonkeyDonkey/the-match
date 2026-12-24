@@ -7,7 +7,7 @@ import Mascot, { Title } from '../components/Mascot'
 import { useDayTotal } from '../dayTotal'
 import { cardReady } from '../deck/library'
 import Sheet from '../components/Sheet'
-import { buildQueue, Code, dayOf, daysToStart, editToday, keepsMissing, misses, NEW_KEY } from '../schedule'
+import { awayFor, buildQueue, Code, dayOf, daysToStart, editToday, keepsMissing, misses, NEW_KEY, type Queue } from '../schedule'
 import { matching } from '../match'
 import { countdown, sayDay, status, suggestPerDay } from '../plan'
 import { useStore, type StudyCard } from '../store'
@@ -151,7 +151,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
         </section>
       </>}
       </div></div>
-      {sheet === 'today' && <EditToday fresh={q.fresh} review={q.review} maxFresh={full.fresh} maxReview={full.review} onClose={() => setSheet('')} />}
+      {sheet === 'today' && <EditToday q={q} full={full} onClose={() => setSheet('')} />}
       {sheet === 'new' && <NewCards unseen={unseen} started={progress.startedOn(now)} now={now} onClose={() => setSheet('')} />}
       {sheet === 'missing' && missing.length > 0 && (
         <Sheet title="Cards you keep missing" onClose={() => setSheet('')}>
@@ -176,24 +176,46 @@ function finish(unseen: number, perDay: number, started: number, now: number): s
   return `You’ll have seen every ticked card by ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: d.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric' })}`
 }
 
-function EditToday({ fresh, review, maxFresh, maxReview, onClose }: { fresh: number; review: number; maxFresh: number; maxReview: number; onClose: () => void }) {
+const WAITS = [1, 2, 3, 7, 14]
+const inDays = (n: number) => (n === 1 ? 'Tomorrow' : n === 7 ? 'In a week' : n === 14 ? 'In 2 weeks' : `In ${n} days`)
+
+function EditToday({ q, full, onClose }: { q: Queue<StudyCard>; full: Queue<StudyCard>; onClose: () => void }) {
   const { progress, cards, record } = useStore()
   const tell = useDayTotal()
-  const [n, setN] = useState(fresh)
-  const [r, setR] = useState(review)
-  const later = maxReview - r
+  const [n, setN] = useState(q.fresh)
+  // Postponed cards and in how many days each comes back. The one put off last is the first the slider brings back.
+  const [away, setAway] = useState(() => new Map(full.due.map((c): [string, number] => [c.key, awayFor(progress, c.key, Date.now())]).filter(([, days]) => days).reverse().sort((a, b) => b[1] - a[1])))
+  const [list, setList] = useState<StudyCard[] | null>(null)
+  const r = full.review - away.size, tomorrow = [...away.values()].every((days) => days === 1)
+  const change = (edit: (m: Map<string, number>) => void) => { const m = new Map(away); edit(m); setAway(m) }
+  const slide = (to: number) => change((m) => {
+    if (to < r) full.due.filter((c) => !m.has(c.key)).slice(to).reverse().forEach((c) => m.set(c.key, 1))
+    else [...m.keys()].reverse().slice(0, to - r).forEach((key) => m.delete(key))
+  })
   function save() {
-    const now = Date.now(), changes = editToday(progress, cards, now, n, r)
+    const now = Date.now(), changes = editToday(progress, cards, now, n, away)
     changes.forEach(([key, code]) => record(key, code))
     if (changes.length) tell(progress.answeredOn(now), buildQueue(progress, cards, now).left, true)
     onClose()
   }
   return (
-    <Sheet title="Today’s cards" onClose={onClose}>
-      <label className="slide"><span>New <b>{n}</b></span><input type="range" min={0} max={maxFresh} value={n} disabled={!maxFresh} onChange={(e) => setN(Number(e.target.value))} /></label>
-      <label className="slide"><span>Seen before <b>{r}</b></span><input type="range" min={0} max={maxReview} value={r} disabled={!maxReview} onChange={(e) => setR(Number(e.target.value))} /></label>
-      <p className="muted centre">{later ? `${later} seen before ${later === 1 ? 'moves' : 'move'} to tomorrow. ${r ? 'The ones that have waited longest stay. ' : ''}` : ''}{n < maxFresh ? `${maxFresh - n} new will come another day. ` : ''}This only changes today.</p>
-      <button className="button wide" onClick={save}>Save</button>
+    <Sheet title={list ? 'Choose cards' : 'Today’s cards'} onClose={onClose}>
+      {!list ? <>
+      <label className="slide"><span>New <b>{n}</b></span><input type="range" min={0} max={full.fresh} value={n} disabled={!full.fresh} onChange={(e) => setN(Number(e.target.value))} /></label>
+      <label className="slide"><span>Seen before <b>{r}</b></span><input type="range" min={0} max={full.review} value={r} disabled={!full.review} onChange={(e) => slide(Number(e.target.value))} /></label>
+      <p className="muted centre">{away.size ? `${away.size} seen before ${tomorrow ? (away.size === 1 ? 'moves to tomorrow' : 'move to tomorrow') : 'postponed'}. ` : ''}{n < full.fresh ? `${full.fresh - n} new will come another day. ` : ''}{tomorrow ? 'This only changes today.' : ''}</p>
+      {full.review > 0 && <button className="link choose" onClick={() => setList([...full.due.filter((c) => away.has(c.key)), ...full.due.filter((c) => !away.has(c.key))])}>Choose specific cards<Icon name="next" size={16} /></button>}
+      </> : <>
+        <button className="link back" autoFocus onClick={() => setList(null)}><Icon name="back" size={20} />Back</button>
+        <p className="muted">Untick a seen-before card to postpone it, then choose when it comes back. {r} today, {away.size} postponed.</p>
+        <CardList cards={list} ticked={(c) => !away.has(c.key)} onAction={(c) => change((m) => { if (!m.delete(c.key)) m.set(c.key, 1) })} side={(c, question) => {
+          const days = away.get(c.key)
+          return days && <select value={days} aria-label={`Comes back: ${question}`} onChange={(e) => change((m) => m.set(c.key, Number(e.target.value)))}>
+            {WAITS.concat(WAITS.includes(days) ? [] : days).sort((a, b) => a - b).map((d) => <option key={d} value={d}>{inDays(d)}</option>)}
+          </select>
+        }} />
+      </>}
+      <div className="stay"><button className="button wide" onClick={save}>Save</button></div>
     </Sheet>
   )
 }
