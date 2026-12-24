@@ -157,7 +157,7 @@ Each phase works on real devices before the next begins.
 2. **Flashcards:** your login, add deck, tick systems, study with a fixed 20 new cards a day, offline, progress backup. *Done when* you study the pharmacology deck on iPhone and Mac for three days with matching progress, and it opens on one Windows laptop.
 3. **Choose what you're studying:** First Aid tags for AnKing-style decks, daily new cards, pause, skip, cards you keep missing. Built. *Done when* a real AnKing file works on one iPhone.
 4. **Planner:** all three logins, First Aid blocks, deadlines, calendar. Built, with the topics of all 16 blocks. *Done when* each of you has a real plan in it.
-5. **Hub:** partners' progress, board, nudges, notifications. Built. Notifications wait for the owner to click The Match > Turn on, then a redeploy. *Done when* a nudge reaches an iPhone and a Windows laptop.
+5. **Hub:** partners' progress, board, nudges, notifications. Built. Notifications are on at the server; each person turns them on per device. *Done when* a nudge reaches an iPhone and a Windows laptop.
 6. **Automatic reminders:** evening reminder, two-day alert, exam countdown.
 
 Exams are at the end of 2027, so this order stands. The icon is designed at the end.
