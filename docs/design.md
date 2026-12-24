@@ -107,7 +107,8 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 |---|---|
 | App | Same foundation as Couple Hub: React web app on GitHub Pages |
 | Shared data | A new Google Apps Script and Google Sheet in your account; board photos in a private Drive folder |
-| Login | A PIN per person, as in Couple Hub |
+| Login | Each person opens a one-time invite link and picks their own PIN |
+| Look | White and blue, cute but premium. A character per person, and Matchy the letter until theirs is drawn |
 | Decks | Saved in each device's browser storage |
 | Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards |
 | Look | Apple-like and premium: system type, real depth, calm colour, fluid motion |
