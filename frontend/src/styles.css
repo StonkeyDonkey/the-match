@@ -143,6 +143,9 @@ a.button { display: grid; place-items: center; text-decoration: none; }
 [data-over] .list { box-shadow: inset 0 0 0 2px var(--blue), var(--shadow); }
 [data-over] .free { background: var(--fill); }
 [data-held] { opacity: .3; }
+[data-held='away'] { height: 0; border: 0 !important; overflow: hidden; visibility: hidden; }
+[data-drop='before'] { margin-top: var(--gap); }
+[data-drop='after'] { margin-bottom: var(--gap); }
 .lifted { position: fixed; z-index: 30; pointer-events: none; border-radius: 16px; background: var(--raised); box-shadow: 0 14px 40px rgb(0 0 0 / .24); scale: 1.03; transition: scale .2s var(--ease); }
 @starting-style { .lifted { scale: 1; } }
 /* Selecting several topics to move together. */

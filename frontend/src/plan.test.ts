@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { matching } from './match.ts'
-import { countdown, daysOf, fromIso, HALF, LAST, moveTogether, pagesOf, placeLast, Plans, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, shareOut, spread, status, studyDays, suggest, suggestPerDay, toIso, weekday, workOf, type Block, type PlanEv } from './plan.ts'
+import { countdown, daysOf, fromIso, HALF, LAST, moveTogether, pagesOf, placeAt, Plans, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, shareOut, spread, status, studyDays, suggest, suggestPerDay, toIso, weekday, workOf, type Block, type PlanEv } from './plan.ts'
 import { dayOf } from './schedule.ts'
 
 const day = fromIso('2027-01-04') // a Monday
@@ -74,9 +74,17 @@ assert.equal(together('', 3), 'a0 b1 c2 d3 e4 f5')
     todo.forEach((f, n) => p.add('1', f(now()).map(([k, v]) => [60 + n, k, v])))
     return now().items.map((i) => i.topic + (i.day - day)).join(' ')
   }
-  const put = (t: string, to: number) => (b: Block) => [placeLast(b, 'Endocrine::' + t, day + to)]
+  const put = (t: string, to: number, index?: number) => (b: Block) => placeAt(b, 'Endocrine::' + t, day + to, index)
   const share = (names = '', today = day, rest: number[] = []) => (b: Block) => shareOut(b, new Set([...names].map((n) => 'Endocrine::' + n)), today, rest)
   assert.equal(steps(day, put('e', 0), put('c', 0)), 'a0 e0 c0 b1 d3 f5', 'dropped last, so last on that day, not in the book’s order')
+  assert.equal(steps(day, put('e', 0, 0), put('c', 0, 1)), 'e0 c0 a0 b1 d3 f5', 'to a place in another day')
+  assert.equal(steps(day, put('e', 0), put('c', 0), put('c', 0, 0), put('a', 0, 2)), 'c0 e0 a0 b1 d3 f5', 'up and down inside a day')
+  assert.equal(steps(day, put('e', 0), put('c', 0), put('c', 0, 0), put('a', 0, 2), share()), 'c0 e1 a2 b3 d4 f5', 'and shared out in that order')
+  assert.deepEqual(put('a', 0, 0)(make(block).blocks('1', outline, day)[0]), [], 'back where it was: nothing to save')
+  const group = (names: string, to: number, index: number) => (b: Block) => moveTogether(b, new Set([...names].map((n) => 'Endocrine::' + n)), day + to, day, [], index)
+  assert.equal(steps(day, put('b', 0), put('c', 0), put('d', 0), group('ac', 0, 2)), 'b0 d0 a0 c0 e4 f5', 'several inside a day')
+  assert.equal(steps(day, put('b', 0), put('c', 0), group('ef', 0, 1)), 'a0 e0 f0 b3 c4 d5', 'several to a place in another day')
+  assert.equal(steps(day, group('ab', 3, 1)), 'c0 d1 e2 a3 b4 f5', 'after the only one there: still that day')
   assert.equal(steps(day, put('e', 0), put('c', 0), share()), 'a0 e1 c2 b3 d4 f5', 'all of them')
   assert.equal(steps(day, share('')), 'a0 b1 c2 d3 e4 f5', 'already even: nothing changes')
   assert.equal(steps(day, put('d', 1), put('e', 1), share('de')), 'a0 b1 d2 e3 c4 f5', 'chosen: the others make room')
