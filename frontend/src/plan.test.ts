@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { matching } from './match.ts'
-import { countdown, daysOf, fromIso, moveTogether, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
+import { countdown, daysOf, fromIso, HALF, LAST, moveTogether, pagesOf, Plans, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, spread, status, studyDays, suggest, suggestPerDay, toIso, weekday, workOf, type PlanEv } from './plan.ts'
 import { dayOf } from './schedule.ts'
 
 const day = fromIso('2027-01-04') // a Monday
@@ -8,15 +8,16 @@ assert.equal(weekday(day), 1)
 assert.equal(toIso(day), '2027-01-04')
 assert.equal(dayOf(new Date('2027-01-04T10:00').getTime()), day, 'the same day numbers as the cards')
 
+const ones = (n: number) => Array(n).fill(1)
 // Even spreading, in order, never on a rest day.
-assert.deepEqual(spread(4, day, day + 1, []).map((d) => d - day), [0, 0, 1, 1])
-assert.deepEqual(spread(3, day, day + 8, []).map((d) => d - day), [0, 3, 6])
-const month = spread(40, day, day + 29, [5, 6])
+assert.deepEqual(spread(ones(4), day, day + 1, []).map((d) => d - day), [0, 0, 1, 1])
+assert.deepEqual(spread(ones(3), day, day + 8, []).map((d) => d - day), [0, 3, 6])
+const month = spread(ones(40), day, day + 29, [5, 6])
 assert.ok(month.every((d) => ![5, 6].includes(weekday(d))))
 const perDay = [...month.reduce((m, d) => m.set(d, (m.get(d) || 0) + 1), new Map<number, number>()).values()]
 assert.ok(Math.max(...perDay) - Math.min(...perDay) <= 1)
-assert.deepEqual(spread(2, day + 4, day + 4, [5]), [day + 4, day + 4], 'only rest days: they are used anyway')
-assert.deepEqual(spread(0, day, day + 3, []), [])
+assert.deepEqual(spread(ones(2), day + 4, day + 4, [5]), [day + 4, day + 4], 'only rest days: they are used anyway')
+assert.deepEqual(spread(ones(0), day, day + 3, []), [])
 
 const outline = [{ name: 'Endocrine', topics: ['a', 'b', 'c', 'd', 'e', 'f'] }, { name: 'Renal', topics: ['x'] }]
 const make = (...e: PlanEv[]) => { const p = new Plans(); p.add('1', e); return p }
@@ -90,4 +91,65 @@ const plays = (perDay: number) => { const left = new Map(unseen); for (let i = 0
 assert.deepEqual([n, plays(n), plays(n - 1) > 0], [12, 0, true])
 assert.equal(suggestPerDay(unseen, new Set(['Z']), 20), null)
 assert.deepEqual([countdown(null, 5), countdown([4], 5), countdown([5], 5), countdown([6], 5), countdown([370], 5)], ['', '', 'Exam today. Good luck!', '1 day to the exam', '365 days to the exam'])
+// Pages: up to the next one, shared by topics on the same page. Days get even pages, half days half as many.
+assert.deepEqual(pagesOf(['x (p. 10)', 'y (p. 12)', 'z (p. 12)', 'last (p. 13)', 'no page']), [2, 0.5, 0.5, 1, 1])
+assert.deepEqual(spread([3, 1, 1, 1], day, day + 1, []).map((d) => d - day), [0, 1, 1, 1])
+assert.deepEqual(spread(ones(6), day, day + 3, [weekday(day + 1) + HALF, weekday(day + 2)]).map((d) => d - day), [0, 0, 0, 1, 3, 3])
+assert.equal(studyDays(day, day + 6, [5, 6 + HALF]), 5.5)
+
+// Suggested deadlines. 100 study days before the last 6 weeks, and two blocks of 30 and 10 pages, each with a review of 43%.
+{
+  const book = [{ name: 'Big', topics: ['a (p. 1)', 'b (p. 30)'] }, { name: 'Small', topics: ['c (p. 41)', 'd (p. 50)'] }]
+  const plan = (...e: PlanEv[]) => { const p = new Plans(); p.add('1', [[1, 'exam', [day + 142]], [1, QUESTIONS, [0]], ...e]); return p }
+  const days = (p: Plans, name: string, level: 1 | 2 | 3 = 2, from = day) => { const s = suggest(p, '1', book, name, level, from, day); return s && s.end - s.start + 1 }
+  assert.deepEqual([days(plan(), 'Big'), days(plan(), 'Small')], [53, 18], 'by pages')
+  assert.deepEqual([days(plan(), 'Small', 1), days(plan(), 'Small', 3)], [10, 25], 'light and deep')
+  assert.equal(days(plan([2, 'block:Big', [day, day + 74, 2]]), 'Small', 2, day + 75), 10, 'what is planned before it no longer counts')
+  assert.equal(days(plan([2, 'rest', [weekday(day)]]), 'Big'), 53, 'rest days: fewer study days, as many weeks')
+  assert.equal(days(plan([2, 'exam', null]), 'Big'), null)
+  assert.equal(days(plan([2, 'exam', [day + 20]]), 'Big'), null, 'already in the last weeks')
+  assert.deepEqual(suggest(plan(), '1', book, LAST, 2, day, day), { start: day + 100, end: day + 142 })
+  const last = plan([2, 'block:' + LAST, [day + 100, day + 142, 2]]).blocks('1', book, day)[0].items.map((i) => day + 142 - i.day)
+  assert.deepEqual(last, [42, 34, 25, 17, 8], 'practice exams 8 or 9 days apart, the last 8 days before the exam')
+
+  // A review is suggested a month after the last topic, then is a block of its own.
+  const at = (d: number) => new Date(toIso(d) + 'T12:00').getTime(), read: PlanEv[] = [[at(day - 40), 'done:Small::c (p. 41)', [1]], [at(day - 28), 'done:Small::d (p. 50)', [1]]]
+  const due = (...e: PlanEv[]) => reviewsDue(plan(...e), '1', book, day).map((r) => [r.name, r.finished - day])
+  assert.deepEqual([due(read[0]), due(...read), due(...read, [3, 'block:Small (review)', [day, day + 3, 2]])], [[], [['Small (review)', -28]], []])
+  assert.equal(due(...read, [at(day - 5), 'done:Small (review)::d (p. 50)', [1]]).length, 0, 'reviewed since')
+  assert.equal(days(plan(...read), 'Small (review)'), 10, '43% of its pages, beside the 30 left and their review')
+  assert.deepEqual(plan(...read, [3, 'block:Small (review)', [day, day + 3, 2]]).blocks('1', book, day).map((b) => [b.name, b.done]), [['Small (review)', 0]])
+}
+
+// Questions: shared as UWorld's are unless typed, half with the first read, 15% with the review, the rest at the end.
+{
+  const book = [{ name: 'Endocrine', topics: ['a (p. 1)', 'b (p. 10)'] }, { name: 'Microbiology', topics: ['c (p. 11)', 'd (p. 40)'] }]
+  const p = new Plans(), near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`)
+  p.add('1', [[1, 'exam', [day + 142]], [1, QUESTIONS, [1000]]])
+  const by = () => p.questionsBy('1', book), all = by().get('Endocrine')!
+  near(all, (1000 * 161) / 485)
+  const mixed = (1000 * 24) / 485
+  near(all + by().get('Microbiology')! + mixed, 1000)
+  const work = (name: string, level?: 1 | 2 | 3) => workOf(p, '1', book, name, level)
+  near(work('Endocrine').questions, all / 2)
+  near(work('Endocrine', 3).questions, all * 0.75)
+  near(work('Endocrine (review)').questions, all * 0.15)
+  near(work('Endocrine').time, 10 + all / 6)
+  const length = () => { const s = suggest(p, '1', book, 'Endocrine', 2, day, day)!; return s.end - s.start }, before = length()
+  near(questionsAtTheEnd(p, '1', book, day + 100, day + 142), (mixed + 0.35 * (1000 - mixed)) / 37)
+  p.add('1', [[2, 'done:Endocrine::a (p. 1)', [1]]])
+  near(work('Endocrine').questions, all / 20) // one page of ten left
+  p.add('1', [[3, 'done:Endocrine::a (p. 1)', null], [3, QUESTIONS, [0]]])
+  assert.ok(length() < before, 'its questions gave it more days')
+  assert.deepEqual([work('Endocrine').questions, questionsAtTheEnd(p, '1', book, day + 100, day + 142)], [0, 0], 'switched off')
+  assert.equal(new Plans().questions('1'), 3579)
+
+  // A typed number stands, the other blocks share what is left, and more of them means more days.
+  const typed = (n: number) => { const q = new Plans(); q.add('1', [[1, 'exam', [day + 142]], [1, QUESTIONS, [1000]], [1, questionsKey('Endocrine'), [n]]]); return q }
+  assert.equal(typed(700).questionsBy('1', book).get('Endocrine'), 700)
+  near(typed(700).questionsBy('1', book).get('Microbiology')!, (300 * 300) / 324)
+  assert.deepEqual([...typed(1200).questionsBy('1', book)], [['Endocrine', 1200], ['Microbiology', 0]])
+  assert.ok(suggest(typed(700), '1', book, 'Endocrine', 2, day, day)!.end > suggest(typed(50), '1', book, 'Endocrine', 2, day, day)!.end)
+  assert.equal(typed(700).blocks('1', book, day).length, 0, 'a number of questions is not a block')
+}
 console.log('plan tests passed')

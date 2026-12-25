@@ -5,11 +5,14 @@ import Mascot from '../components/Mascot'
 import Sheet from '../components/Sheet'
 import { useDragToDay } from '../drag'
 import { matching, type Match } from '../match'
-import { countdown, daysOf, fromIso, moveTogether, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
+import { countdown, daysOf, fromIso, HALF, isReview, LAST, LEVELS, moveTogether, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, sayDay, shareQuestions, status, studyDays, suggest, toIso, weekday, withExtras, workOf, type Block, type Item, type Level } from '../plan'
 import { Code, dayOf } from '../schedule'
 import { useStore } from '../store'
 
 const count = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one : one + 's'}`
+/** "about 200 questions": a round number, because it is an estimate. */
+const someQuestions = (n: number) => `about ${count(Math.round(n / 5) * 5, 'question')}`
+const topicsIn = (b: Block) => count(b.items.length, b.name === LAST ? 'practice exam' : 'topic')
 const WEEK = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, short: sayDay(3 + d, { weekday: 'short' }), long: sayDay(3 + d, { weekday: 'long' }) })) // day 3 of 1970 was a Sunday
 /** The weekday calendars start on here: Sunday in some countries, Monday or Saturday in others. */
 const FIRST = (() => { try { const l = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }; return ((l.getWeekInfo?.() || l.weekInfo)?.firstDay ?? 7) % 7 } catch { return 0 } })()
@@ -19,7 +22,8 @@ export default function Plan() {
   const { session, outline, plans, version, recordPlan, syncProblem } = useStore()
   const [view, setView] = useState<'mine' | 'all'>('mine')
   const [open, setOpen] = useState('')
-  const [sheet, setSheet] = useState<'' | 'add' | 'rest' | 'exam'>('')
+  const [sheet, setSheet] = useState<'' | 'add' | 'rest' | 'exam' | 'questions'>('')
+  const [adding, setAdding] = useState('') // a suggestion being looked at
   const today = dayOf(Date.now()), me = session?.user || ''
   const blocks = useMemo(() => (outline ? plans.blocks(me, outline.blocks, today) : []), [outline, plans, me, today, version])
 
@@ -34,18 +38,41 @@ export default function Plan() {
 
   const due = blocks.flatMap((b) => b.items).filter((i) => i.day === today || (i.day < today && !i.done)).sort((a, b) => a.day - b.day)
   const rest = plans.rest(me), exam = plans.get(me, 'exam')?.[0]
-  const dates = (
+  const reviews = reviewsDue(plans, me, outline.blocks, today), lastWeeks = exam !== undefined && exam > today && !blocks.some((b) => b.name === LAST) && suggest(plans, me, outline.blocks, LAST, 2, today, today)
+  const half = week.filter((w) => rest.includes(w.d + HALF)).map((w) => w.long)
+  const dates = <>
+    {(reviews.length > 0 || lastWeeks) && <>
+      <h3>Suggestions</h3>
+      <section className="list">
+        {reviews.map((r) => (
+          <button key={r.name} className="topic-row" onClick={() => setAdding(r.name)}>
+            <span><strong>Review {r.name.replace(' (review)', '')}</strong><small>Last studied on {sayDay(r.finished)}. A short second look now helps it stick</small></span>
+            <Icon name="next" size={18} />
+          </button>
+        ))}
+        {lastWeeks && (
+          <button className="topic-row" onClick={() => setAdding(LAST)}>
+            <span><strong>{LAST}</strong><small>From {sayDay(lastWeeks.start)}: mixed review and 5 practice exams</small></span>
+            <Icon name="next" size={18} />
+          </button>
+        )}
+      </section>
+    </>}
     <section className="list extras">
       <button className="topic-row" onClick={() => setSheet('exam')}>
-        <span><strong>Exam day</strong><small>{exam === undefined ? 'Not set yet' : [sayDay(exam, { day: 'numeric', month: 'long', year: 'numeric' }), countdown([exam], today)].filter(Boolean).join(', ')}</small></span>
+        <span><strong>Exam day</strong><small>{exam === undefined ? 'Not set yet. Set it to get suggested deadlines' : [sayDay(exam, { day: 'numeric', month: 'long', year: 'numeric' }), countdown([exam], today)].filter(Boolean).join(', ')}</small></span>
         <Icon name="next" size={18} />
       </button>
       <button className="topic-row" onClick={() => setSheet('rest')}>
-        <span><strong>Rest days</strong><small>{rest.length ? week.filter((w) => rest.includes(w.d)).map((w) => w.long).join(', ') : 'None. You study every day'}</small></span>
+        <span><strong>Rest days</strong><small>{[...week.filter((w) => rest.includes(w.d)).map((w) => w.long), ...half.map((d) => `half of ${d}`)].join(', ') || 'None. You study every day'}</small></span>
+        <Icon name="next" size={18} />
+      </button>
+      <button className="topic-row" onClick={() => setSheet('questions')}>
+        <span><strong>Practice questions</strong><small>{plans.questions(me) ? `${plans.questions(me).toLocaleString()} in all, counted in the suggested deadlines` : 'Not counted in the suggested deadlines'}</small></span>
         <Icon name="next" size={18} />
       </button>
     </section>
-  )
+  </>
   return (
     <>
       <header className="head"><h1>Plan</h1></header>
@@ -70,7 +97,7 @@ export default function Plan() {
           <section className="list">
             {blocks.map((b) => (
               <button key={b.name} className="topic-row" onClick={() => { setOpen(b.name); scrollTo(0, 0) }}>
-                <span><strong>{b.name}</strong><small>{b.done} of {count(b.items.length, 'topic')}, until {sayDay(b.end)}</small></span>
+                <span><strong>{b.name}</strong><small>{b.done} of {topicsIn(b)}, until {sayDay(b.end)}</small></span>
                 <small className={b.behind || (today > b.end && b.done < b.items.length) ? 'pill late' : 'pill'}>{status(b, today)}</small>
                 <Icon name="next" size={18} />
               </button>
@@ -79,8 +106,9 @@ export default function Plan() {
           <button className="button soft wide gap" onClick={() => setSheet('add')}>Add a block</button>
           {dates}
         </div></div>}
-      {sheet === 'add' && <Dates taken={blocks} onClose={() => setSheet('')} onSaved={(name) => { setSheet(''); setOpen(name); scrollTo(0, 0) }} />}
+      {(sheet === 'add' || adding) && <Dates add={adding} taken={blocks} onClose={() => { setSheet(''); setAdding('') }} onSaved={(name) => { setSheet(''); setAdding(''); setOpen(name); scrollTo(0, 0) }} />}
       {sheet === 'exam' && <Exam day={exam} today={today} onClose={() => setSheet('')} />}
+      {sheet === 'questions' && <Questions onClose={() => setSheet('')} />}
       {sheet === 'rest' && <Rest blocks={blocks} today={today} onClose={() => setSheet('')} />}
     </>
   )
@@ -101,7 +129,7 @@ function TickRow({ i, note, onTick, drag, picked, count, children }: { i: Item; 
 }
 
 function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () => void }) {
-  const { recordPlan, plans, session, decks, chosen } = useStore()
+  const { recordPlan, plans, session, decks, chosen, outline } = useStore()
   const [sheet, setSheet] = useState<'' | 'dates' | 'remove' | 'cards'>('')
   const [moving, setMoving] = useState<Item | 'picked' | null>(null)
   const [picked, setPicked] = useState<Set<string> | null>(null) // null: not selecting
@@ -114,6 +142,8 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
     recordPlan(changes)
     setPicked(new Set())
   }
+  const from = Math.max(today, b.start), pace = (n: number) => Math.round(n / Math.max(1, studyDays(from, b.end, rest)))
+  const daily = !left || over ? 0 : b.name === LAST ? Math.round(questionsAtTheEnd(plans, session!.user, outline!.blocks, from, b.end)) : pace(workOf(plans, session!.user, outline!.blocks, b.name, b.level).questions)
   const move = (id: string, day: number) => (picked ? moveAll(new Set(picked).add(id), day) : recordPlan([['move:' + id, [day, b.items.find((i) => i.id === id)!.at]]]))
   const dragging = useDragToDay(move)
   // Topics of the decks here that seem to belong to this block and aren't all ticked.
@@ -125,8 +155,10 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
       <header className="head"><div><h1>{b.name}</h1><p className="muted">{sayDay(b.start)} to {sayDay(b.end)}</p></div><small className={b.behind || over ? 'pill late' : 'pill'}>{status(b, today)}</small></header>
       <div className="cols rail"><div>
       <section className="panel">
-        <strong>{b.done} of {count(b.items.length, 'topic')} done</strong>
+        <strong>{b.done} of {topicsIn(b)} done</strong>
         <div className="bar ink"><i style={{ transform: `scaleX(${b.items.length ? b.done / b.items.length : 0})` }} /></div>
+        {b.name === LAST && <p className="muted">On the other days, review mixed subjects and do questions in sets of 20, as in the exam.{daily > 0 && ` About ${daily} a day covers the ones your blocks leave.`}</p>}
+        {b.name !== LAST && daily > 0 && <p className="muted">With about {count(daily, 'practice question')} a day alongside.</p>}
         {over ? <p className="muted">The deadline has passed with {count(left, 'topic')} left. Pick a new one and they’ll be shared out again.</p>
           : b.behind > 0 && <p className="muted">Catch up, or share the {count(left, 'topic')} you have left evenly until {sayDay(b.end)}.</p>}
         <div className="pair">
@@ -203,25 +235,27 @@ function Move({ title, note, from, min, onClose, onMove }: { title: string; note
 }
 
 /** Picks a block and its dates, or changes the dates of one. */
-function Dates({ block, taken, onClose, onSaved }: { block?: Block; taken: Block[]; onClose: () => void; onSaved: (name: string) => void }) {
+function Dates({ block, add, taken, onClose, onSaved }: { block?: Block; add?: string; taken: Block[]; onClose: () => void; onSaved: (name: string) => void }) {
   const { outline, plans, session, recordPlan } = useStore()
-  const today = dayOf(Date.now()), rest = plans.rest(session!.user)
-  const [name, setName] = useState(block?.name || '')
-  const [start, setStart] = useState(block?.start ?? today)
-  const [end, setEnd] = useState(block ? Math.max(block.end, today) : today + 27)
-  const topics = outline!.blocks.find((b) => b.name === name)?.topics || []
+  const me = session!.user, today = dayOf(Date.now()), rest = plans.rest(me), exam = plans.get(me, 'exam')?.[0]
+  const [name, setName] = useState(block?.name || add || '')
+  const [level, setLevel] = useState<Level>(block?.level || 2)
+  const advise = (n: string, l: Level, from: number) => suggest(plans, me, outline!.blocks, n, l, from, today)
+  const [start, setStart] = useState(() => block?.start ?? (name === LAST && advise(LAST, 2, today)?.start || today))
+  const [ownEnd, setEnd] = useState(block ? Math.max(block.end, today) : null) // null follows the suggestion
   const from = block?.done ? Math.max(start, today) : start // days that have begun keep what was done on them
-  const left = block?.done ? block.items.length - block.done : topics.length
-  const days = spread(left, from, end, rest), used = new Map<number, number>()
-  for (const d of days) used.set(d, (used.get(d) || 0) + 1)
-  const most = Math.max(0, ...used.values()), least = Math.min(...used.values())
-  const studyDays = Array.from({ length: Math.max(0, end - from + 1) }, (_, i) => from + i).filter((d) => !rest.includes(weekday(d))).length
+  const advice = name ? advise(name, level, from) : null
+  const end = ownEnd ?? advice?.end ?? from + 27
+  const topics = withExtras(outline!.blocks).find((b) => b.name === name)?.topics || [], fresh = !block && isReview(name)
+  const left = topics.filter((t) => fresh || !plans.get(me, `done:${name}::${t}`))
+  const work = name && name !== LAST ? workOf(plans, me, outline!.blocks, name, level, fresh) : null
+  const days = studyDays(from, end, rest), last = exam === undefined ? Infinity : exam - 42
 
   function save() {
-    const changes: [string, number[] | null][] = [['block:' + name, [start, end]]]
+    const changes: [string, number[] | null][] = [['block:' + name, [start, end, level]]]
     if (block) changes.push(...replan(block.items, from, end, rest)) // in the order they have now
-    // A block added again starts in the book's order.
-    else for (const t of topics) if (plans.get(session!.user, `move:${name}::${t}`)) changes.push([`move:${name}::${t}`, null])
+    // A block added again starts in the book's order, and a review unticked.
+    else for (const kind of isReview(name) ? ['move', 'done'] : ['move']) for (const t of topics) if (plans.get(me, `${kind}:${name}::${t}`)) changes.push([`${kind}:${name}::${t}`, null])
     recordPlan(changes)
     onSaved(name)
   }
@@ -229,20 +263,31 @@ function Dates({ block, taken, onClose, onSaved }: { block?: Block; taken: Block
     <Sheet title="Choose a block" onClose={onClose}>
       <div className="choices">
         {outline!.blocks.map((b) => {
-          const has = taken.some((t) => t.name === b.name)
-          return <button key={b.name} className="option" disabled={has || !b.topics.length} onClick={() => setName(b.name)}><strong>{b.name}</strong><small>{has ? 'Already in your plan' : b.topics.length ? count(b.topics.length, 'topic') : 'Topic list coming'}</small></button>
+          const has = taken.some((t) => t.name === b.name), s = has ? null : advise(b.name, 2, today)
+          return <button key={b.name} className="option" disabled={has || !b.topics.length} onClick={() => setName(b.name)}><strong>{b.name}</strong><small>{has ? 'Already in your plan' : !b.topics.length ? 'Topic list coming' : `${count(b.topics.length, 'topic')}, ${count(Math.round(workOf(plans, me, outline!.blocks, b.name).pages), 'page')}${s ? `, about ${count(s.end - s.start + 1, 'day')}` : ''}`}</small></button>
         })}
       </div>
     </Sheet>
   )
   return (
     <Sheet title={name} onClose={onClose}>
+      {name !== LAST && (
+        <div className="switch" role="group" aria-label="How deeply">
+          {LEVELS.map(([l, say]) => <button key={l} aria-pressed={level === l} onClick={() => setLevel(l)}>{say}</button>)}
+        </div>
+      )}
       <div className="fields">
-        <DateField label="Start" day={start} onChange={(d) => { setStart(d); if (d > end) setEnd(d + 27) }} />
+        <DateField label="Start" day={start} onChange={(d) => { setStart(d); if (ownEnd !== null && d > ownEnd) setEnd(null) }} />
         <DateField label="Deadline" day={end} min={from} onChange={setEnd} />
       </div>
       <p className={end < from ? 'error' : 'muted'}>{end < from ? 'The deadline has to be after the start.'
-        : `${count(left, 'topic')} over ${count(studyDays, 'study day')}: ${studyDays > left ? 'at most 1 a day' : most === least ? `${most} a day` : `${least} or ${most} a day`}.${rest.length ? '' : ' You can set rest days in Plan.'}`}</p>
+        : name === LAST ? 'Five practice exams, shared out over these weeks. You can move or remove any of this later.'
+        : `${count(left.length, 'topic')}, ${count(Math.round(work!.pages), 'page')}${work!.questions >= 5 ? ` and ${someQuestions(work!.questions)}` : ''} over ${count(days, 'study day')}${days ? `: ${(work!.pages / days).toFixed(1)} pages${work!.questions >= 5 ? ` and ${count(Math.max(1, Math.round(work!.questions / days)), 'question')}` : ''} a day` : ''}.${rest.length ? '' : ' You can set rest days in Plan.'}`}</p>
+      {advice && (advice.end !== end || (name === LAST && advice.start !== start)
+        ? <button className="option" onClick={() => { setStart(advice.start === from ? start : advice.start); setEnd(null) }}><strong>Suggested: {name === LAST ? `${sayDay(advice.start)} to ${sayDay(advice.end)}` : sayDay(advice.end)}</strong><small>{name === LAST ? 'The six weeks before your exam' : `To finish every block before your last 6 weeks, from ${sayDay(last)}`}</small></button>
+        : <p className="muted small">{name === LAST ? 'These are the six weeks before your exam.' : `This is the suggested deadline, to finish every block before your last 6 weeks, from ${sayDay(last)}.`} Change it if you like.</p>)}
+      {name !== LAST && end >= last && <p className="muted small">This runs into your last 6 weeks, from {sayDay(last)}.</p>}
+      {exam === undefined && <p className="muted small">Set your exam day in Plan to get a suggested deadline.</p>}
       <button className="button wide" disabled={end < from} onClick={save}>{block ? 'Save' : 'Add to my plan'}</button>
     </Sheet>
   )
@@ -262,6 +307,41 @@ function Exam({ day, today, onClose }: { day?: number; today: number; onClose: (
   )
 }
 
+const whole = (text: string) => /^\d{0,5}$/.test(text)
+
+function Questions({ onClose }: { onClose: () => void }) {
+  const { plans, session, outline, recordPlan } = useStore()
+  const me = session!.user, blocks = outline!.blocks
+  const [total, setTotal] = useState(String(plans.questions(me)))
+  const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(blocks.map((b) => [b.name, String(plans.get(me, questionsKey(b.name))?.[0] ?? '')])))
+  const mine = (name: string) => (typed[name] ? Number(typed[name]) : undefined)
+  const added = blocks.reduce((n, b) => n + (mine(b.name) ?? 0), 0), all = blocks.every((b) => typed[b.name])
+  const sum = total === '0' ? 0 : all ? added : Math.max(Number(total), added) // blocks that add up to more, or all of them, set the total
+  const shares = shareQuestions(blocks, sum, mine)
+  const save = () => {
+    recordPlan([[QUESTIONS, [sum]], ...blocks.filter((b) => mine(b.name) !== plans.get(me, questionsKey(b.name))?.[0]).map((b): [string, number[] | null] => [questionsKey(b.name), typed[b.name] ? [mine(b.name)!] : null])])
+    onClose()
+  }
+  return (
+    <Sheet title="Practice questions" onClose={onClose}>
+      <p className="muted">Your question bank, without practice exams. Half go with a block’s first read, 15% with its review, and the rest are for your last 6 weeks. Light and Deep change that. Enter 0 to plan by reading only.</p>
+      <label className="field"><span>Questions in all</span><input type="text" inputMode="numeric" value={total} onChange={(e) => { if (whole(e.target.value)) setTotal(e.target.value) }} /></label>
+      {total !== '0' && <>
+        <h3>In each block</h3>
+        <p className="muted small">The grey numbers are UWorld’s and follow your total. Type your own where a block is different.</p>
+        {blocks.map((b) => (
+          <label className="number-row" key={b.name}><span>{b.name}</span>
+            <input type="text" inputMode="numeric" placeholder={String(Math.round(shares.get(b.name)!))} value={typed[b.name]} onChange={(e) => { const v = e.target.value; if (whole(v)) setTyped((now) => ({ ...now, [b.name]: v })) }} />
+          </label>
+        ))}
+        {total !== '' && sum !== Number(total) && <p className="muted small">Your blocks add up to {added.toLocaleString()}, so that becomes your total.</p>}
+      </>}
+      <p className="muted small">Dates you already have don’t change.</p>
+      <button className="button wide" disabled={total === ''} onClick={save}>Save</button>
+    </Sheet>
+  )
+}
+
 function Rest({ blocks, today, onClose }: { blocks: Block[]; today: number; onClose: () => void }) {
   const { plans, session, recordPlan } = useStore()
   const [rest, setRest] = useState(plans.rest(session!.user))
@@ -272,11 +352,14 @@ function Rest({ blocks, today, onClose }: { blocks: Block[]; today: number; onCl
   }
   return (
     <Sheet title="Rest days" onClose={onClose}>
-      <p className="muted">No topics are planned on these days. What you have left is shared out over the others. Your flashcards still come, but without an evening reminder.</p>
+      <p className="muted">Tap once for a rest day, twice for a half day. Rest days get no topics and no evening reminder, half days get half as much. What you have left is shared out again. Your flashcards still come.</p>
       <div className="weekdays">
-        {week.map(({ d, short, long }) => <button key={d} aria-pressed={rest.includes(d)} aria-label={long} onClick={() => setRest((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d].sort()))}>{short}</button>)}
+        {week.map(({ d, short, long }) => {
+          const off = rest.includes(d), half = rest.includes(d + HALF)
+          return <button key={d} aria-pressed={off ? true : half ? 'mixed' : false} aria-label={`${long}: ${off ? 'rest day' : half ? 'half day' : 'study day'}`} onClick={() => setRest((r) => [...r.filter((x) => x % HALF !== d), ...(off ? [d + HALF] : half ? [] : [d])])}>{short}<small>{off ? 'Rest' : half ? 'Half' : ''}</small></button>
+        })}
       </div>
-      <button className="button wide" disabled={rest.length === 7} onClick={save}>Save</button>
+      <button className="button wide" disabled={rest.filter((d) => d < HALF).length === 7} onClick={save}>Save</button>
     </Sheet>
   )
 }

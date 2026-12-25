@@ -82,7 +82,21 @@ Endocrine                      23 left
 
 ### 4. Plan
 - Each person picks First Aid 2026 blocks (6 general subjects, 10 systems) with a start date and a deadline.
-- The app spreads the block's topics across the days, skipping your rest days. You can move any topic: hold it and drag it to another day, or pick a date from its three dots. Free study days are shown too, so there is somewhere to drop it.
+- **Deadlines are suggested, never fixed.** With an exam day set, each block's suggested deadline is its fair share of the study days left before the last 6 weeks, by the time its First Aid pages and practice questions take, with room kept for a review of every block. Light, Normal and Deep give it half, the usual, or one and a half times that. **(my call)** You can always pick your own dates.
+- **Practice questions** count in that time. Each person gives a total (3,579 unless changed in Plan, 0 to leave them out; practice exams are not counted) and, if they know it, the number in any block. Typed numbers stand, and the other blocks share the rest. What the numbers rest on:
+
+  | Number | From |
+  |---|---|
+  | Questions in each block | The friends' UWorld Step 1 bank by system, December 2026. Its 25 systems add up to the same 3,579 as its subjects, so none is counted twice. Biochemistry is with Genetics, Microbiology with Infectious Diseases, Pharmacology with Poisoning, Public Health Sciences is Biostatistics and Social Sciences, Neurology has Ophthalmology and ENT, Musculoskeletal has Dermatology, Reproductive is female, male and pregnancy. The 24 mixed ones are for the last 6 weeks. |
+  | Half with the first read, 15% with the review, 35% in the last 6 weeks | Real UWorld use of 256 students, of whom 97% passed: 54% before the last two months, about 64% before the last 6 weeks (Denton 2026, doi 10.1007/s40670-026-02879-1). Half and 15% is my split of that 64%. |
+  | 4.5 minutes a question | UWorld: an hour for 40 questions, then about two hours of explanations |
+  | About 14 minutes a page the first time, so one page is 3 questions | Students report about 10 pages an hour on a later read; Blueprint's schedule does 10 pages a day the first time and 23 the second |
+  | A review takes 43% of the first read | The same schedule, 10 against 23 |
+  | Deep is 1.5 times Normal | The USMLE-Rx planner, for subjects that need rereading. Light at half is my call. |
+
+  The page speeds are the weakest of these: no study has measured them.
+- **Suggestions** in Plan offer a short review of a block 28 days after it was finished or last reviewed, and the last 6 weeks before the exam with 5 practice exams, 8 or 9 days apart. Nothing is added until you tap it. Once added, both are blocks like any other: move, tick, change or remove them. **(my call)**
+- The app spreads the block's topics across the days with as even a share of the pages as possible, skipping your rest days and giving half days half as much. Blocks planned before this keep their days until you change their dates. You can move any topic: hold it and drag it to another day, or pick a date from its three dots. Free study days are shown too, so there is somewhere to drop it.
 - **Select** moves several topics together, for example all of thyroid, then all of adrenal. They follow each other from the day you drop them on, and the others make room, so no day gets more topics than it had. **Undo** puts them back. **(my call)**
 - Changing the dates or rest days shares out what is left again, in the order you gave the topics. **(my call)**
 - You tick topics off. A block shows as on track or "2 days behind".
