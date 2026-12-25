@@ -92,7 +92,7 @@ function layoutOnly(css: string): string {
   sheet.replaceSync(css)
   return [...sheet.cssRules].map((r) => {
     if (!(r instanceof CSSStyleRule) || /:(hover|active|focus)|^(html|body|\.card|\*)$/.test(r.selectorText)) return ''
-    const kept = KEEP.map((p) => [p, r.style.getPropertyValue(p)]).filter(([, v]) => v && v !== 'fixed' && v !== 'sticky')
+    const kept = KEEP.map((p) => [p, r.style.getPropertyValue(p)]).filter(([p, v]) => v && v !== 'fixed' && v !== 'sticky' && !(p === 'visibility' && r.selectorText === '#io-original')) // a script would show that picture
     return kept.length ? `${r.selectorText}{${kept.map(([p, v]) => `${p}:${v}`).join(';')}}` : ''
   }).join('\n')
 }

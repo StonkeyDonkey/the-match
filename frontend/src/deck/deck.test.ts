@@ -8,7 +8,10 @@ import { crc32, deflateRawSync, zstdCompressSync } from 'node:zlib'
 import initSqlJs from 'sql.js'
 import { parseApkg } from './apkg.ts'
 import { mediaNames, renderCard, type NoteType } from './render.ts'
-import { buildTopics, niceName } from './topics.ts'
+import { chosenCards } from '../chosen.ts'
+import { Progress, Code } from '../schedule.ts'
+import { replaces } from './files.ts'
+import { buildTopics, niceName, type Topic } from './topics.ts'
 import { listZip, readEntry } from './zip.ts'
 
 const SQL = await initSqlJs()
@@ -85,7 +88,7 @@ for (const [label, file] of [['new', deck(true)], ['old', deck(false)], ['old, z
   assert.equal(d.name, 'Deck', label)
   assert.deepEqual(d.keys, ['aaa:0', 'aaa:1', 'bbb:0', 'ccc:0'], label)
   // One folder, so the First Aid tags become the topics, and the untagged card isn't lost.
-  assert.deepEqual(d.topics.map((t) => [t.name, [...t.cards]]), [['Cardio', [0, 1]], ['Endocrine', [2]], ['Everything else', [3]]], label)
+  assert.deepEqual(d.topics.map((t) => [t.name, [...t.cards]]), [['Cardio', [0, 1]], ['Endocrine', [2]], ['Everything else', [3]], ['Other', [0, 1]]], label)
   assert.equal(d.topics[0].path, '#AK::#FirstAid::04_Cardio')
   // Only files some card needs; the layout's own logo counts for every note.
   assert.deepEqual(d.media.map((m) => m.name), ['_logo.png', 'heart 1.png', 's.mp3'], label)
@@ -123,13 +126,32 @@ assert.equal(niceName('#04_Cardio-vascular_System'), 'Cardio-vascular System')
 assert.equal(niceName('5-HT drugs'), '5-HT drugs')
 assert.deepEqual(buildTopics('D', [['D'], ['D']], [[], []]).map((t) => [t.name, t.cards.length]), [['D', 2]])
 
+
+// Everything Anki lets you pick, a deck or a tag, can be ticked here too, with the same cards.
+const all = (list: Topic[]): Topic[] => list.flatMap((t) => [t, ...all(t.kids)])
+const listed = (list: Topic[]) => all(list).map((t) => `${t.extra ? '+' : ''}${t.name} ${[...t.cards]}`)
+const inFolders = [['S', 'Renal', 'Acid'], ['S', 'Renal', 'Stones'], ['S', 'Renal'], ['S', 'Lung']]
+let topics = buildTopics('S', inFolders, [['High_Yield'], ['high_yield::Audio', 'Lung'], [], ['High_Yield']])
+assert.deepEqual(listed(topics), ['Lung 3', 'Renal 0,1,2', 'Acid 0', 'Stones 1', 'Everything else 2', '+High Yield 0,1,3', 'Audio 1', 'Everything else 0,3', '+Lung 1'], 'folders, then tags; capitals don’t matter')
+assert.equal(new Set(all(topics).map((t) => t.path)).size, all(topics).length, 'a folder and a tag with the same name are ticked apart')
+const ticking = (path: string) => { const x = new Progress(); x.add([[1, path, Code.tick]]); return [...chosenCards(topics, x)].sort() }
+assert.deepEqual([ticking('S::Renal'), ticking('S::Renal::*'), ticking(topics[2].path)], [[0, 1, 2], [2], [0, 1, 3]])
+// Sorted by its First Aid tags, as AnKing is: the other tags and a small folder inside can be ticked as well.
+topics = buildTopics('AK', [['AK'], ['AK'], ['AK', 'Mine']], [['#AK::#FirstAid::Heart', '#AK::#Pathoma::1'], ['#AK::#FirstAid::Lung'], ['#AK::#Pathoma::2', 'leech']])
+assert.deepEqual(listed(topics), ['Heart 0', 'Lung 1', 'Everything else 2', '+Pathoma 0,2', '1 0', '2 2', '+leech 2', '+Mine 2'])
+assert.equal(topics[0].path, '#AK::#FirstAid::Heart', 'ticks made before stay')
+
+// A newer version takes the place of the old deck; a small deck never takes the place of a big one it is part of.
+const deckKeys = (n: number, from = 0) => Array.from({ length: n }, (_, i) => 'k' + (from + i))
+assert.deepEqual([replaces(deckKeys(100), deckKeys(90, 5)), replaces(deckKeys(10), deckKeys(100)), replaces(deckKeys(100), deckKeys(10)), replaces(deckKeys(100), deckKeys(100, 100))], [true, true, false, false])
+
 const real = process.env.DECK
 if (real && existsSync(real)) {
   const file = await openAsBlob(real), t = performance.now(), d = await parseApkg(file, SQL)
   console.log(`real deck: ${d.keys.length} cards, ${d.media.length} media, ${d.missing.length} missing, ${d.web} web, ${Math.round(performance.now() - t)} ms, topics: ${d.topics.map((x) => `${x.name} ${x.cards.length}`).join(', ')}`)
   for (let k = 0; k < d.keys.length; k++) {
     const n = d.notes[d.note[k]], c = renderCard(d.types[n.type], d.ord[k], n.fields)
-    assert.ok(c.back && !/\{\{/.test(c.front + c.back), d.keys[k])
+    assert.ok(c.back && !/\{\{(?!c\d)/.test(c.front + c.back), d.keys[k]) // a blank its author never closed stays as it is, as in Anki
   }
 }
 console.log('deck tests passed')

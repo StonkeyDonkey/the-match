@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { chosenCards } from '../chosen'
 import CardList from '../components/CardList'
 import Mascot from '../components/Mascot'
 import Icon from '../components/Icon'
@@ -32,7 +33,7 @@ export default function Library({ open, onOpen }: { open?: string; onOpen: (id?:
     try { const id = await addDeck(file, setStep); onOpen(id); savePictures(id) } catch (e) { setError(explain(e)) } finally { setStep(null) }
   }
 
-  if (deck) return <DeckView deck={deck} onBack={() => onOpen()} />
+  if (deck) return <DeckView deck={deck} onBack={() => onOpen()} onAdd={add} adding={step} error={error} />
   return (
     <>
       <header className="head"><h1>Library</h1></header>
@@ -61,8 +62,8 @@ export default function Library({ open, onOpen }: { open?: string; onOpen: (id?:
   )
 }
 
-function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
-  const { progress, version, record, savePictures, hasFile, freeSpace, saving, deleteDeck, chosen } = useStore()
+function DeckView({ deck, onBack, onAdd, adding, error }: { deck: Deck; onBack: () => void; onAdd: (f: File) => void; adding: Step | null; error: string }) {
+  const { progress, version, record, savePictures, hasFile, freeSpace, saving, deleteDeck, chosen, say } = useStore()
   const [removing, setRemoving] = useState(false)
   const on = chosen.get(deck.id)!
   const spare = useMemo(() => unused(deck, on), [deck, on])
@@ -71,11 +72,17 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
   const [listing, setListing] = useState(false)
   const paused = useMemo(() => deck.keys.flatMap((key, k) => (progress.state(key).paused ? [{ key, k, deck }] : [])), [deck, progress, version])
   const broken = useMemo(() => deck.missing.length + deck.saved.chunk.reduce((n, c) => n + (c === BROKEN ? 1 : 0), 0), [deck])
-  const mine = saving?.id === deck.id ? saving : null
+  const mine = saving?.id === deck.id ? saving : null, labels = deck.topics.filter((t) => t.extra)
 
   function tick(t: Topic, to: boolean) {
     record(t.path, to ? Code.tick : Code.untick)
-    if (to && hasFile(deck.id)) savePictures(deck.id)
+    if (to) { if (hasFile(deck.id)) savePictures(deck.id); return }
+    // A card stays as long as any ticked topic has it. Say so, or the tap would seem to do nothing.
+    const staying = (list: Topic[]) => { const on = chosenCards(list, progress); return t.cards.filter((c) => on.has(c)).length }
+    const n = staying(deck.topics)
+    if (!n) return
+    const [top] = [...deck.topics].sort((a, b) => staying([b]) - staying([a]))
+    say(`${n.toLocaleString()} ${n === 1 ? 'card stays because it’s' : 'cards stay because they’re'} also in something else you ticked. Look under ${top.name}.`)
   }
 
   return (
@@ -102,7 +109,20 @@ function DeckView({ deck, onBack }: { deck: Deck; onBack: () => void }) {
 
       </div><div>
       <h3>What are you studying?</h3>
-      <section className="list topics">{deck.topics.map((t) => <TopicRow key={t.path} t={t} on={on} onTick={tick} />)}</section>
+      <section className="list topics">{deck.topics.filter((t) => !t.extra).map((t) => <TopicRow key={t.path} t={t} on={on} onTick={tick} />)}</section>
+      {labels.length > 0 && <>
+        <h3>Or choose by label</h3>
+        <section className="list topics">{labels.map((t) => <TopicRow key={t.path} t={t} on={on} onTick={tick} />)}</section>
+        <p className="muted small">Labels are the deck’s own. Their cards are in the topics above too, and count once.</p>
+      </>}
+      {!deck.labels && (
+        <section className="panel">
+          <strong>Choose by label too</strong>
+          <p className="muted">Decks often label their cards, for example the clinical vignettes. Choose this deck’s file again to see its labels here. Your ticks and progress stay.</p>
+          <FileButton className="button soft" label={adding ? STEPS[adding] + '…' : 'Choose deck file'} disabled={!!adding || !!mine} onFile={onAdd} />
+          {error && <p className="error" role="alert">{error}</p>}
+        </section>
+      )}
       </div><div>
       {!mine && !need.media.length && rest.media.length > 0 && (
         <section className="panel">

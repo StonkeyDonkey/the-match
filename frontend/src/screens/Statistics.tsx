@@ -25,7 +25,7 @@ export default function Statistics({ onBack }: { onBack: () => void }) {
   const next = useMemo(() => coming(progress, cards, now), [progress, cards, now, version])
   const topics = useMemo(() => {
     const all = new Map<string, Set<string>>()
-    for (const d of decks) for (const t of d.topics) {
+    for (const d of decks) for (const t of d.topics) if (!t.extra) {
       const keys = all.get(t.name) || new Set<string>()
       for (const c of t.cards) keys.add(d.keys[c])
       all.set(t.name, keys)

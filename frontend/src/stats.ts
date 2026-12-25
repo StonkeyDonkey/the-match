@@ -1,6 +1,6 @@
 // What a person's own answers say about their cards. Worked out on the device from the saved answers; none of it is sent.
 import { fsrs } from 'ts-fsrs'
-import { Code, dayOf, keepsMissing, type CardState, type Ev, type Progress } from './schedule.ts'
+import { Code, dayOf, keepsMissing, studyDate, type CardState, type Ev, type Progress } from './schedule.ts'
 
 /** How a card has been for this person. */
 export type Feel = 'hard' | 'early' | 'middle' | 'easy'
@@ -28,7 +28,7 @@ export function countFeels(p: Progress, cards: { key: string }[]): Record<Feel, 
 }
 
 export function statistics(p: Progress, now: number) {
-  const today = dayOf(now), at = new Date(now)
+  const today = dayOf(now), at = studyDate(now)
   const n = {
     started: 0,
     /** How many of the started cards are probably remembered right now. */

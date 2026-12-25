@@ -150,6 +150,36 @@ assert.equal(result(phone, laptop), result(log))
 assert.equal(result([...laptop].reverse(), phone, laptop), result(log))
 assert.equal(new Progress().add([...log, ...log]).length, log.length)
 
+// The timing against FSRS-6 written out by hand from its official version (py-fsrs), over random answers at all hours.
+// Days are counted as Anki counts them: they change at 4 am here, not when they do in London.
+const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542]
+const hardness = (d: number) => Math.min(10, Math.max(1, d)), firstHardness = (g: number) => W[4] - Math.exp((g - 1) * W[5]) + 1
+function official(s: number, d: number, g: number, days: number): [number, number] {
+  if (!s) return [W[g - 1], hardness(firstHardness(g))]
+  const recall = (1 + ((0.9 ** (-1 / W[20]) - 1) * days) / s) ** -W[20], sameDay = Math.exp(W[17] * (g - 3 + W[18])) * s ** -W[19]
+  const next = !days ? s * (g > 1 ? Math.max(1, sameDay) : sameDay)
+    : g === 1 ? Math.min(W[11] * d ** -W[12] * ((s + 1) ** W[13] - 1) * Math.exp((1 - recall) * W[14]), s / Math.exp(W[17] * W[18]))
+    : s * (1 + Math.exp(W[8]) * (11 - d) * s ** -W[9] * (Math.exp((1 - recall) * W[10]) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1))
+  return [next, hardness(W[7] * firstHardness(4) + (1 - W[7]) * (d - (W[6] * (g - 3) * (10 - d)) / 9))]
+}
+let dice = 7
+const roll = (n: number) => (dice = (dice * 48271) % 2147483647) % n
+for (let k = 0; k < 400; k++) {
+  const x = new Progress()
+  let t = start + roll(DAY), before = 0, s = 0, d = 0
+  for (let i = 0; i < 12; i++) {
+    const g = 1 + roll(4)
+    x.add([[t, 'f', g]]);
+    [s, d] = official(s, d, g, dayOf(t) - (before || dayOf(t)))
+    const card = x.state('f').card!
+    assert.ok(Math.abs(card.stability / s - 1) < 1e-4 && Math.abs(card.difficulty - d) < 1e-4, `answer ${i} of card ${k}: ${card.stability} is not ${s}`)
+    before = dayOf(t)
+    t += roll(3) ? 1 + roll(20 * DAY) : 10 * MIN
+  }
+}
+const twice = (a: string, b: string) => { const x = new Progress(); x.add([[at(a), 'n', Code.forgot], [at(b), 'n', Code.got]]); return x.state('n').card!.stability }
+for (const h of ['01:55 02:05', '03:45 03:55', '23:55 00:05', '18:55 19:05']) { const [a, b] = h.split(' '); assert.equal(twice(`2026-12-26T${a}`, `2026-12-${b < a ? 27 : 26}T${b}`), twice('2026-12-26T12:00', '2026-12-26T12:10'), `one sitting at ${h}`) }
+
 // Nothing ever waits longer than 60 days.
 p = new Progress()
 let now = start

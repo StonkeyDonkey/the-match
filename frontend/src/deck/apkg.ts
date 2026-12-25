@@ -145,7 +145,7 @@ export async function parseApkg(src: Source, SQL: SqlJsStatic, step: (s: Step) =
       if (type < 0) continue
       noteAt.set(id as string, notes.length)
       guids.push(String(guid))
-      tagsOf.push((tags as string).split(' ').filter(Boolean))
+      tagsOf.push((tags as string).split(/[ \u3000]/).filter(Boolean)) // Anki takes the wide space too
       notes.push({ type, fields: String(flds).split('\x1f') })
       noteMedia.push([...new Set([...layoutMedia[type], ...idsOf(String(flds))])])
     }

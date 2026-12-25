@@ -4,6 +4,7 @@ import { Buddy, Face } from '../components/Avatar'
 import CardList from '../components/CardList'
 import Icon from '../components/Icon'
 import Mascot, { Title } from '../components/Mascot'
+import { chosenCards } from '../chosen'
 import { useDayTotal } from '../dayTotal'
 import { cardReady } from '../deck/library'
 import Sheet from '../components/Sheet'
@@ -33,13 +34,10 @@ export default function Today({ onStudy, onLibrary, onPlan, onStatistics, onAcco
   const started = useMemo(() => progress.answered().length > 0, [progress, version])
 
   // How far along each ticked topic is.
-  const topics = useMemo(() => decks.flatMap((deck) => {
-    const on = chosen.get(deck.id)!
-    return deck.topics.map((t) => {
-      const mine = [...t.cards].filter((c) => on.has(c))
-      return { deck, t, total: mine.length, seen: mine.filter((c) => progress.state(deck.keys[c]).card).length }
-    }).filter((x) => x.total)
-  }), [decks, chosen, progress, version])
+  const topics = useMemo(() => decks.flatMap((deck) => deck.topics.map((t) => {
+    const mine = [...chosenCards([t], progress)] // not those of a topic that only shares cards with a ticked one
+    return { deck, t, total: mine.length, seen: mine.filter((c) => progress.state(deck.keys[c]).card).length }
+  }).filter((x) => x.total)), [decks, progress, version])
 
   const missing = useMemo(() => [...new Map(cards.filter((c) => keepsMissing(progress.state(c.key))).map((c) => [c.key, c])).values()], [cards, progress, version])
   // Ticked cards not seen yet, with or without their pictures.

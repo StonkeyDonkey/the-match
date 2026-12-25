@@ -17,6 +17,7 @@ export function matching(deckName: string, topics: Topic[], block: string): Matc
   if (!stem) return []
   const is = (name: string) => stem.test(name.toLowerCase().replace(/^[^a-z]+/, ''))
   const out: Match[] = []
+  topics = topics.filter((t) => !t.extra) // the same cards again
   for (const top of topics) {
     if (is(top.name)) out.push({ top, topic: top })
     else if (!GENERAL.has(block)) for (const topic of top.kids) if (is(topic.name)) out.push({ top, topic })

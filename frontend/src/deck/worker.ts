@@ -47,7 +47,7 @@ async function add(file: Source): Promise<string> {
     const n = d.media.length
     await idbSet('saved', id, { id, chunk: new Uint16Array(n), at: new Uint32Array(n), len: new Uint32Array(n) } satisfies Saved)
     await idbSet('decks', id, {
-      id, name: d.name, addedAt: new Date().toISOString(), types: d.types, topics: d.topics, keys: d.keys, note: d.note, ord: d.ord,
+      id, name: d.name, addedAt: new Date().toISOString(), types: d.types, topics: d.topics, labels: true, keys: d.keys, note: d.note, ord: d.ord,
       wordsAt, noteType: Uint16Array.from(d.notes, (x) => x.type), mediaFrom, mediaOf: Uint32Array.from(d.noteMedia.flat()),
       mediaName: d.media.map((m) => m.name), mediaSize: Uint32Array.from(d.media, (m) => m.entry.size), missing: d.missing, web: d.web, skipped: d.skipped,
     } satisfies DeckRecord)

@@ -5,6 +5,7 @@ import { chosenCards } from './chosen'
 import { idbAddEvents, idbAll, idbClear, idbDeleteMany, idbGet, idbSet } from './db'
 import { cardReady, loadDecks, loadSaved, removeDeck, removePictures, runJob, stillNeeded, type Deck } from './deck/library'
 import type { Step } from './deck/apkg'
+import { replaces } from './deck/files'
 import { SEEN } from './hub'
 import { Plans, type Outline, type PlanEv, type PlanValue } from './plan'
 import { Code, eventId, Progress, type Ev } from './schedule'
@@ -182,8 +183,7 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
     let all = await loadDecks()
     const added = all.find((d) => d.id === id)!
     // A newer version of a deck already here takes its place. Progress belongs to the cards, so it stays.
-    const keys = new Set(added.keys)
-    for (const d of all) if (d.id !== id && d.keys.reduce((n, k) => n + (keys.has(k) ? 1 : 0), 0) > Math.min(d.keys.length, keys.size) / 2) await removeDeck(d.id)
+    for (const d of all) if (d.id !== id && replaces(d.keys, added.keys)) await removeDeck(d.id)
     all = await loadDecks()
     setDecks(all)
     return id

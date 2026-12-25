@@ -32,9 +32,9 @@ function timing(own: Partial<Waits>): Timing {
   return {
     waits, own: Object.keys(own).length > 0,
     next(card, t, grade) {
-      const next = scheduler.next(card || createEmptyCard(new Date(t)), new Date(t), grade).card
-      if (next.state !== State.Review) next.due = new Date(t + (grade === 1 ? waits.forgot : waits.hard) * 6e4)
-      else if (next.scheduled_days > waits.longest) { next.scheduled_days = waits.longest; next.due = new Date(t + waits.longest * 864e5) }
+      const day = studyDate(t), next = scheduler.next(card || createEmptyCard(day), day, grade).card
+      next.scheduled_days = Math.min(next.scheduled_days, waits.longest)
+      next.due = new Date(t + (next.state === State.Review ? next.scheduled_days * 1440 : grade === 1 ? waits.forgot : waits.hard) * 6e4)
       return next
     },
   }
@@ -47,6 +47,9 @@ export function dayOf(t: number): number {
   d.setHours(d.getHours() - 4)
   return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)
 }
+
+/** The study day as a date for FSRS, which counts days in London time: a card must not seem a day older because midnight passed there. */
+export const studyDate = (t: number) => new Date(dayOf(t) * 864e5)
 
 export type CardState = { card: Card | null; answers: Ev[]; paused: boolean; /** The last study day it stays away. */ skipped: number }
 const FRESH: CardState = { card: null, answers: [], paused: false, skipped: -1 }

@@ -9,6 +9,8 @@ export type DeckRecord = {
   addedAt: string
   types: NoteType[]
   topics: Topic[]
+  /** Added since the deck's own labels can be chosen too; not there on decks from before. */
+  labels?: true
   keys: string[]
   note: Uint32Array
   ord: Uint16Array
@@ -29,6 +31,12 @@ export type DeckRecord = {
 /** Which media are on the device. chunk 0 = not saved, BROKEN = damaged inside the deck file itself. */
 export type Saved = { id: string; chunk: Uint16Array; at: Uint32Array; len: Uint32Array }
 export const BROKEN = 0xffff
+
+/** A deck gives way to a newer version of itself: one that has most of its cards. A small deck never replaces a big one it is part of. */
+export function replaces(old: string[], added: string[]): boolean {
+  const keys = new Set(added)
+  return old.filter((k) => keys.has(k)).length > old.length / 2
+}
 
 export async function deckFolder(id: string, create = false): Promise<FileSystemDirectoryHandle> {
   const root = await navigator.storage.getDirectory()

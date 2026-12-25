@@ -24,7 +24,7 @@ Three friends are preparing for USMLE Step 1. Flashcards matter, but Anki's scre
   - After unticking a system, "Free up space" in the deck removes its pictures. Its progress stays.
   - A picture the deck only links to on a website is shown when online, and the card says so when offline.
   - A picture that is missing from the deck file itself is reported when the deck is added.
-- Adding a newer version of the same deck keeps your progress.
+- Adding a newer version of the same deck keeps your progress. It takes the old one's place when it has more than half of the old one's cards, so a small deck cut out of a big one sits beside it.
 
 ### 2. Choose what you're studying
 
@@ -44,6 +44,9 @@ You'll have seen every ticked card by 20 January
 
 - Ticking a system adds its cards a few each day. Unticking pauses them and keeps their progress.
 - Topics come from the deck's own folders. Decks organised by tags, as AnKing is, use the First Aid tags.
+- **Nothing Anki could pick is missing.** Everything else the deck sorts its cards by (its other tags, or its folders when the tags are the topics) is under **Or choose by label**, below the topics. Cards that sit in a topic but in none of its subtopics have their own line, **Everything else**.
+- A card is in when any ticked topic or label has it. If you untick one and some of its cards stay because of another, the app says so and names it.
+- A deck added before labels existed shows them after its file is added once more. Ticks and progress stay.
 
 ### 3. Study
 
@@ -146,7 +149,7 @@ Making or editing cards, Anki add-ons, syncing back to Anki, or replacing AnkiHu
 | Login | Each person opens a one-time invite link and picks their own PIN |
 | Look | White and blue, cute but premium. A drawn character per person. Matchy, the Match Day letter folded into an M, is both the mascot and the app icon |
 | Decks | Saved in each device's browser storage |
-| Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards. Each person can set their own first waits and longest wait; a change counts from the next answer |
+| Card timing | FSRS (`ts-fsrs`), with one 10-minute step for new and forgotten cards. Each person can set their own first waits and longest wait; a change counts from the next answer. Days are counted as Anki does, from 4 am to 4 am where you are |
 | Light or dark | Follows the phone, unless chosen under your avatar (saved per device) |
 | Laptop | From 1000px wide: a sidebar, two columns, centred windows. All of it sits in one block of `styles.css`, so the phone never changes |
 | Look | Apple-like and premium: system type, real depth, calm colour, fluid motion |
