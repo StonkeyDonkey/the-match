@@ -151,8 +151,10 @@ a.button { display: grid; place-items: center; text-decoration: none; }
 .lifted.picked { background: var(--raised); }
 body[data-dragging] .picking .picked { opacity: .3; }
 .lifted[data-count]:not([data-count='1'])::after { content: attr(data-count); position: absolute; top: -10px; right: -6px; min-width: 28px; padding: 0 8px; border-radius: 99px; background: var(--blue); color: var(--on-blue); font: 700 .95rem/28px var(--round); text-align: center; }
-.picks { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(var(--bottom) - 6px)); display: flex; align-items: center; gap: 6px; width: min(100vw - 24px, 420px); padding: 6px 10px 6px 22px; border-radius: 999px; background: var(--raised); box-shadow: 0 0 0 .5px var(--line), 0 12px 34px rgb(0 0 0 / .16); }
+.picks { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(var(--bottom) - 6px)); display: flex; align-items: center; gap: 4px; width: min(100vw - 24px, 420px); padding: 6px 8px 6px 18px; border-radius: 999px; background: var(--raised); box-shadow: 0 0 0 .5px var(--line), 0 12px 34px rgb(0 0 0 / .16); }
 .picks strong { flex: 1; }
+.picks .button { flex: none; padding-inline: 13px; }
+.hint .link { flex: none; }
 @media (max-width: 999px) { body:has(.picks) .tabs { visibility: hidden; } }
 body[data-dragging] * { cursor: grabbing !important; }
 .pill { flex: none; padding: 4px 11px; border-radius: 99px; background: var(--fill); color: var(--blue); font-weight: 600; white-space: nowrap; }

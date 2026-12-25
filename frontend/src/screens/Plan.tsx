@@ -5,7 +5,7 @@ import Mascot from '../components/Mascot'
 import Sheet from '../components/Sheet'
 import { useDragToDay } from '../drag'
 import { matching, type Match } from '../match'
-import { countdown, daysOf, fromIso, HALF, isReview, LAST, LEVELS, moveTogether, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, sayDay, shareQuestions, status, studyDays, suggest, toIso, weekday, withExtras, workOf, type Block, type Item, type Level } from '../plan'
+import { countdown, daysOf, fromIso, HALF, isReview, LAST, LEVELS, moveTogether, placeLast, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, sayDay, shareOut, shareQuestions, status, studyDays, suggest, toIso, weekday, withExtras, workOf, type Block, type Item, type Level } from '../plan'
 import { Code, dayOf } from '../schedule'
 import { useStore } from '../store'
 
@@ -136,15 +136,20 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
   const [undo, setUndo] = useState<{ say: string; back: [string, number[] | null][] } | null>(null)
   const rest = plans.rest(session!.user), left = b.items.length - b.done, over = today > b.end && left > 0
   const pick = (id: string) => { setPicked((old) => { const p = new Set(old); if (!p.delete(id)) p.add(id); return p }); setUndo(null) }
-  const moveAll = (ids: Set<string>, day: number) => {
-    const changes = moveTogether(b, ids, day, today, rest)
-    if (changes.length) setUndo({ say: `${count(ids.size, 'topic')} moved`, back: changes.map(([key]) => [key, plans.get(session!.user, key)]) })
+  const change = (changes: [string, number[]][], say: string) => {
+    if (changes.length) setUndo({ say, back: changes.map(([key]) => [key, plans.get(session!.user, key)]) })
     recordPlan(changes)
-    setPicked(new Set())
+    if (picked) setPicked(new Set())
   }
+  const moveAll = (ids: Set<string>, day: number) => change(moveTogether(b, ids, day, today, rest), `${count(ids.size, 'topic')} moved`)
+  const share = () => change(shareOut(b, picked || new Set(), today, rest), 'Shared out')
   const from = Math.max(today, b.start), pace = (n: number) => Math.round(n / Math.max(1, studyDays(from, b.end, rest)))
   const daily = !left || over ? 0 : b.name === LAST ? Math.round(questionsAtTheEnd(plans, session!.user, outline!.blocks, from, b.end)) : pace(workOf(plans, session!.user, outline!.blocks, b.name, b.level).questions)
-  const move = (id: string, day: number) => (picked ? moveAll(new Set(picked).add(id), day) : recordPlan([['move:' + id, [day, b.items.find((i) => i.id === id)!.at]]]))
+  const move = (id: string, day: number) => {
+    if (picked) return moveAll(new Set(picked).add(id), day)
+    recordPlan([placeLast(b, id, day)])
+    setUndo(null)
+  }
   const dragging = useDragToDay(move)
   // Topics of the decks here that seem to belong to this block and aren't all ticked.
   const extra = useMemo(() => decks.flatMap((deck) => matching(deck.name, deck.topics, b.name).filter((m) => m.topic.cards.some((c) => !chosen.get(deck.id)!.has(c))).map((m) => ({ ...m, deck: deck.id }))), [decks, chosen, b.name])
@@ -162,7 +167,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
         {over ? <p className="muted">The deadline has passed with {count(left, 'topic')} left. Pick a new one and they’ll be shared out again.</p>
           : b.behind > 0 && <p className="muted">Catch up, or share the {count(left, 'topic')} you have left evenly until {sayDay(b.end)}.</p>}
         <div className="pair">
-          {b.behind > 0 && !over && <button className="button" onClick={() => recordPlan(replan(b.items, Math.max(today, b.start), b.end, rest))}>Share out again</button>}
+          {!picked && !over && (left > 1 || b.behind > 0) && <button className={b.behind ? 'button' : 'button soft'} onClick={share}>Share out again</button>}
           <button className={over ? 'button' : 'button soft'} onClick={() => setSheet('dates')}>Change dates</button>
         </div>
       </section>
@@ -177,7 +182,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
       )}
       </div><div className={picked ? 'days picking' : 'days'} ref={dragging}>
       {left > 0 && <div className="hint">
-        <p className="muted">{picked ? 'Tap the topics you want, then hold one and drag them all. They’ll follow each other from that day, and the others make room.' : 'To move a topic, hold it and drag it to another day.'}</p>
+        <p className="muted">{picked ? 'Tap the topics you want, then hold one and drag them all. Or share them out: they’ll follow each other from the first one’s day, and the others make room.' : 'To move a topic, hold it and drag it to another day. Once they’re in the order you want, tap Share out again to spread them evenly.'}</p>
         {!picked && left > 1 && !over && <button className="link" onClick={() => setPicked(new Set())}>Select</button>}
       </div>}
       {daysOf(b, today, rest).map(([day, items]) => (
@@ -196,16 +201,19 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
       ))}
       </div></div>
       {!picked && <button className="link danger" onClick={() => setSheet('remove')}>Remove this block</button>}
-      {picked && (
+      {(picked || undo) && (
         <div className="picks">
-          <strong role="status">{undo ? undo.say : `${picked.size} selected`}</strong>
+          <strong role="status">{undo ? undo.say : `${picked!.size} selected`}</strong>
           {undo ? <button className="button soft" onClick={() => { recordPlan(undo.back); setUndo(null) }}>Undo</button>
-            : <button className="button" disabled={!picked.size} onClick={() => setMoving('picked')}>Move</button>}
+            : <>
+              <button className="button soft" disabled={!picked!.size} onClick={share}>Share out</button>
+              <button className="button" disabled={!picked!.size} onClick={() => setMoving('picked')}>Move</button>
+            </>}
           <button className="link" onClick={() => { setPicked(null); setUndo(null) }}>Done</button>
         </div>
       )}
 
-      {sheet === 'dates' && <Dates block={b} taken={[]} onClose={() => setSheet('')} onSaved={() => setSheet('')} />}
+      {sheet === 'dates' && <Dates block={b} taken={[]} onClose={() => setSheet('')} onSaved={() => { setSheet(''); setUndo(null) }} />}
       {sheet === 'cards' && <Cards found={extra} onClose={() => setSheet('')} />}
       {sheet === 'remove' && (
         <Sheet title={`Remove ${b.name}?`} onClose={() => setSheet('')}>

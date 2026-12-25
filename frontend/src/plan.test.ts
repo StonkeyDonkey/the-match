@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { matching } from './match.ts'
-import { countdown, daysOf, fromIso, HALF, LAST, moveTogether, pagesOf, Plans, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, spread, status, studyDays, suggest, suggestPerDay, toIso, weekday, workOf, type PlanEv } from './plan.ts'
+import { countdown, daysOf, fromIso, HALF, LAST, moveTogether, pagesOf, placeLast, Plans, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, shareOut, spread, status, studyDays, suggest, suggestPerDay, toIso, weekday, workOf, type Block, type PlanEv } from './plan.ts'
 import { dayOf } from './schedule.ts'
 
 const day = fromIso('2027-01-04') // a Monday
@@ -66,6 +66,25 @@ assert.equal(together('', 3), 'a0 b1 c2 d3 e4 f5')
   p.add('1', moveTogether(now(), new Set(['Endocrine::d', 'Endocrine::f']), day, day, []).map(([k, v]) => [60, k, v]))
   for (const [t, end] of [[61, day], [62, day + 5]]) p.add('1', replan(now().items, day, end, []).map(([k, v]) => [t, k, v]))
   assert.equal(now().items.map((i) => i.topic).join(''), 'dfabce')
+}
+
+{ // Topics piled up in the order you want, then shared out in that order.
+  const steps = (today: number, ...todo: ((b: Block) => [string, number[]][])[]) => {
+    const p = make(block), now = () => p.blocks('1', outline, today)[0]
+    todo.forEach((f, n) => p.add('1', f(now()).map(([k, v]) => [60 + n, k, v])))
+    return now().items.map((i) => i.topic + (i.day - day)).join(' ')
+  }
+  const put = (t: string, to: number) => (b: Block) => [placeLast(b, 'Endocrine::' + t, day + to)]
+  const share = (names = '', today = day, rest: number[] = []) => (b: Block) => shareOut(b, new Set([...names].map((n) => 'Endocrine::' + n)), today, rest)
+  assert.equal(steps(day, put('e', 0), put('c', 0)), 'a0 e0 c0 b1 d3 f5', 'dropped last, so last on that day, not in the book’s order')
+  assert.equal(steps(day, put('e', 0), put('c', 0), share()), 'a0 e1 c2 b3 d4 f5', 'all of them')
+  assert.equal(steps(day, share('')), 'a0 b1 c2 d3 e4 f5', 'already even: nothing changes')
+  assert.equal(steps(day, put('d', 1), put('e', 1), share('de')), 'a0 b1 d2 e3 c4 f5', 'chosen: the others make room')
+  assert.equal(steps(day, put('f', 3), share('df')), 'a0 b1 c2 d3 f4 e5', 'chosen: earlier days stay')
+  assert.equal(steps(day, share('bf')), 'a0 b1 f2 c3 d4 e5', 'chosen on different days: together from the first')
+  assert.equal(steps(day, put('d', 5), put('e', 5), share('de')), 'a0 b1 c2 f3 d4 e5', 'on the last day: no room after it, so all of them')
+  assert.equal(steps(day + 3, share('ef', day + 3)), 'a3 b3 c4 d4 e5 f5', 'behind: from today')
+  assert.equal(steps(day, share('bc', day, [weekday(day + 2)])), 'a0 b1 c1 d3 e4 f5', 'no rest days')
 }
 
 // Phone and laptop, any order and twice: the newest value wins. People stay apart. Removing works.

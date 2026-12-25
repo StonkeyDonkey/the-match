@@ -216,6 +216,25 @@ export function moveTogether(b: Block, chosen: Set<string>, day: number, today: 
   return others.map((i, n) => ['move:' + i.id, [days[n], n]])
 }
 
+/** One topic to another day, after the ones already there, so a day keeps the order topics are dropped in. */
+export function placeLast(b: Block, id: string, day: number): [key: string, value: number[]] {
+  return ['move:' + id, [day, Math.max(-1, ...b.items.filter((i) => i.day === day && i.id !== id).map((i) => i.at)) + 1]]
+}
+
+/**
+ * Shares out what is left up to the deadline, in the order it has now. Chosen topics follow each other from the day
+ * of the first one; what comes after makes room, and earlier days stay as they are.
+ */
+export function shareOut(b: Block, chosen: Set<string>, today: number, rest: number[]): [key: string, value: number[]][] {
+  const left = b.items.filter((i) => !i.done), first = left.find((i) => chosen.has(i.id))
+  // Days missed, or no study day after the first chosen one: then everything is shared out.
+  const all = !first || left[0].day < today || studyDays(first.day, b.end, rest) <= 1
+  const from = all ? Math.max(today, b.start) : first.day, list = left.filter((i) => all || i.day >= from)
+  const order = list.filter((i) => !chosen.has(i.id))
+  if (first) order.splice(list.indexOf(first), 0, ...list.filter((i) => chosen.has(i.id)))
+  return replan(order, from, b.end, rest)
+}
+
 export function status(b: Block, today: number): string {
   if (b.done === b.items.length) return 'Finished'
   if (today > b.end) return 'Deadline passed'
