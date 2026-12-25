@@ -8,7 +8,7 @@ import { chosenCards } from '../chosen'
 import { useDayTotal } from '../dayTotal'
 import { cardReady } from '../deck/library'
 import Sheet from '../components/Sheet'
-import { awayFor, buildQueue, Code, dayOf, daysToStart, editToday, keepsMissing, misses, NEW_KEY, type Queue } from '../schedule'
+import { awayFor, buildQueue, Code, dayOf, daysToStart, editToday, keepsMissing, misses, MIX_KEY, NEW_KEY, type Queue } from '../schedule'
 import { matching } from '../match'
 import { countdown, sayDay, status, suggestPerDay } from '../plan'
 import { countFeels, feel, FEELS, FEEL_NAMES } from '../stats'
@@ -259,27 +259,35 @@ const Wait = ({ days, label, onChange }: { days: number; label: string; onChange
 function NewCards({ unseen, started, now, onClose }: { unseen: number; started: number; now: number; onClose: () => void }) {
   const { progress, record, plans, outline, session, decks, cards } = useStore()
   const [n, setN] = useState(progress.newPerDay)
+  const [mixing, setMixing] = useState(progress.mixing)
   // The block with the nearest deadline that still has unseen cards.
   const advice = useMemo(() => {
     if (!session || !outline) return null
     const today = dayOf(now), left = new Map<string, number>()
-    for (const c of cards) if (!progress.state(c.key).card) left.set(c.topic, (left.get(c.topic) || 0) + 1)
+    for (const c of cards) left.set(c.part, (left.get(c.part) || 0) + (progress.state(c.key).card ? 0 : 1)) // seen ones too, to keep the topics in study order
     for (const b of plans.blocks(session.user, outline.blocks, today).filter((b) => b.end >= today).sort((a, b) => a.end - b.end)) {
-      const own = new Set(decks.flatMap((d) => matching(d.name, d.topics, b.name).map((m) => m.top.name)))
-      const need = suggestPerDay(left, own, b.end - Math.max(today, b.start) + 1)
+      const tops = new Set(decks.flatMap((d) => matching(d.name, d.topics, b.name).map((m) => m.top.name)))
+      const own = new Set(cards.filter((c) => tops.has(c.topic)).map((c) => c.part))
+      const need = suggestPerDay(left, own, b.end - Math.max(today, b.start) + 1, mixing)
       if (need) return { block: b.name, end: b.end, n: Math.ceil(need / 5) * 5 }
     }
     return null
-  }, [])
+  }, [mixing])
   return (
     <Sheet title="New cards a day" onClose={onClose}>
       <p className="amount">{n}</p>
       <input type="range" min={0} max={200} step={5} value={n} aria-label="New cards a day" onChange={(e) => setN(Number(e.target.value))} />
-      <p className="muted centre">{finish(unseen, n, started, now)}. {n ? 'They’re shared evenly between your ticked topics. Cards you’ve already seen come on top.' : ''}</p>
+      <p className="muted centre">{finish(unseen, n, started, now)}. {n ? 'Cards you’ve already seen come on top.' : ''}</p>
       {advice && (advice.n > 200
         ? <p className="advice">Your {advice.block} cards would need more than 200 new cards a day to be done by {sayDay(advice.end)}. Move the deadline, or tick fewer topics.</p>
         : <button className="option advice" onClick={() => setN(advice.n)}><strong>Suggested: {advice.n} a day</strong><small>To see all your {advice.block} cards by your deadline, {sayDay(advice.end)}</small></button>)}
-      <button className="button wide" onClick={() => { if (n !== progress.newPerDay) record(NEW_KEY, Code.newPerDay, n); onClose() }}>Save</button>
+      <h3>Take them from</h3>
+      <div className="switch" role="group" aria-label="Take new cards from">
+        <button aria-pressed={mixing} onClick={() => setMixing(true)}>All topics, mixed</button>
+        <button aria-pressed={!mixing} onClick={() => setMixing(false)}>One at a time</button>
+      </div>
+      <p className="muted small">{mixing ? 'A few from each topic you ticked, in order inside each one.' : 'One ticked topic is finished before the next one starts.'}</p>
+      <button className="button wide" onClick={() => { if (n !== progress.newPerDay) record(NEW_KEY, Code.newPerDay, n); if (mixing !== progress.mixing) record(MIX_KEY, mixing ? Code.tick : Code.untick); onClose() }}>Save</button>
     </Sheet>
   )
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { chosenCards } from './chosen.ts'
-import { awayFor, buildQueue, choices, Code, waitKey, dayOf, daysToStart, editToday, keepsMissing, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
+import { chosenCards, tickedParts } from './chosen.ts'
+import { awayFor, buildQueue, choices, Code, waitKey, dayOf, daysToStart, editToday, keepsMissing, MIX_KEY, NEW_KEY, NEW_PER_DAY, Progress, type Ev } from './schedule.ts'
 
 const at = (s: string) => new Date(s).getTime() // local time, like the phone's own clock
 const MIN = 6e4, DAY = 864e5
@@ -37,7 +37,7 @@ assert.deepEqual([buildQueue(n, cards, start + 6).fresh, buildQueue(n, cards, at
 assert.deepEqual([daysToStart(40, 20, 0), daysToStart(41, 20, 0), daysToStart(20, 20, 0), daysToStart(20, 20, 5), daysToStart(5, 0, 0), daysToStart(0, 0, 0), daysToStart(40, 20, 30)], [1, 2, 0, 1, null, 0, 2])
 
 // New cards are shared between topics, all day long, and a short topic gives its share away.
-const mixed = [...Array.from({ length: 30 }, (_, i) => ({ key: 'a' + i, topic: 'A' })), ...Array.from({ length: 30 }, (_, i) => ({ key: 'b' + i, topic: 'B' })), { key: 'z0', topic: 'Z' }]
+const mixed = [...Array.from({ length: 30 }, (_, i) => ({ key: 'a' + i, part: 'A' })), ...Array.from({ length: 30 }, (_, i) => ({ key: 'b' + i, part: 'B' })), { key: 'z0', part: 'Z' }]
 n = new Progress()
 const order: string[] = []
 for (let t = start; ; t++) {
@@ -48,8 +48,50 @@ for (let t = start; ; t++) {
   n.add([[t, q.next.key, Code.easy]])
   if (q.then) order[0] = q.then.key
 }
-const begun = (l: string) => mixed.filter((c) => c.topic === l && n.state(c.key).card).length
+const begun = (l: string) => mixed.filter((c) => c.part === l && n.state(c.key).card).length
 assert.deepEqual([begun('A'), begun('B'), begun('Z')], [10, 9, 1])
+
+// With more topics than new cards a day, the ones that have waited longest go next, and each topic stays in order.
+const many = Array.from({ length: 50 }, (_, i) => ({ key: `t${i % 25}-${Math.floor(i / 25)}`, part: 't' + i % 25 })).sort((a, b) => Number(a.part.slice(1)) - Number(b.part.slice(1)))
+const newOnes = (x: Progress, from: { key: string; part?: string }[], t: number) => { const out: string[] = []; for (let q; (q = buildQueue(x, from, t)).fresh; t++) { if (!x.state(q.next!.key).card) out.push(q.next!.key); x.add([[t, q.next!.key, Code.easy]]) } return out }
+n = new Progress()
+assert.deepEqual(newOnes(n, many, start), Array.from({ length: 20 }, (_, i) => `t${i}-0`))
+assert.deepEqual(newOnes(n, many, start + DAY), [20, 21, 22, 23, 24].map((i) => `t${i}-0`).concat(Array.from({ length: 15 }, (_, i) => `t${i}-1`)))
+// Mixing is on until someone turns it off: then one topic is finished before the next. The latest choice counts.
+const three = ['a', 'b'].flatMap((l) => [0, 1, 2].map((i) => ({ key: l + i, part: l })))
+const comes = (...e: Ev[]) => { const x = new Progress(); x.add(e); return newOnes(x, three, start).join(' ') }
+const mixing = (t: number, on: boolean): Ev => [t, MIX_KEY, on ? Code.tick : Code.untick]
+assert.equal(comes(), 'a0 b0 a1 b1 a2 b2')
+assert.equal(comes(mixing(1, false)), 'a0 a1 a2 b0 b1 b2')
+assert.equal(comes(mixing(1, false), [2, 'a0', Code.easy], [3, 'b0', Code.easy]), 'a1 a2 b1 b2')
+assert.equal(comes(mixing(2, true), mixing(1, false)), 'a0 b0 a1 b1 a2 b2')
+const howMany = (...e: Ev[]) => { const x = new Progress(); x.add(e); return buildQueue(x, three, start).fresh }
+assert.deepEqual([howMany(), howMany(mixing(1, false)), howMany(mixing(1, false), [2, NEW_KEY, Code.newPerDay, 4])], [6, 6, 4], 'each card counts once')
+
+// Seen-before cards are mixed: not in the order they were answered, another order another day, the same one on every device.
+const seenBefore = [...cards.slice(0, 40), { key: 'late1' }, { key: 'late2' }]
+const before: Ev[] = [...cards.slice(0, 40).map((c, i): Ev => [start + i * MIN, c.key, Code.got]), [start - DAY, 'late1', Code.got], [start - DAY + 1, 'late2', Code.got], [start, NEW_KEY, Code.newPerDay, 0]]
+const play = (from: { key: string }[], t: number) => {
+  const x = new Progress(), out: string[] = []
+  x.add(before)
+  for (let ready: string | undefined, q; (q = buildQueue(x, from, t)).next; t++) {
+    if (out.length) assert.equal(q.next.key, ready, 'the card made ready is the one that comes')
+    out.push(q.next.key); ready = q.then?.key
+    x.add([[t, q.next.key, Code.easy]])
+  }
+  return out
+}
+const day2 = play(seenBefore, start + 2 * DAY), day3 = play(seenBefore, start + 3 * DAY), answeredIn = cards.slice(0, 40).map((c) => c.key)
+assert.deepEqual([...day2.slice(0, 2)].sort(), ['late1', 'late2'], 'the longest-waiting day comes first')
+assert.deepEqual([...day2.slice(2)].sort(), [...answeredIn].sort(), 'every card comes once')
+assert.notDeepEqual(day2.slice(2), answeredIn)
+assert.notDeepEqual(day2.slice(2), day3.slice(2))
+assert.deepEqual(play([...seenBefore].reverse(), start + 2 * DAY), day2)
+const besides = day2.filter((k, i) => i && Math.abs(Number(k.slice(1)) - Number(day2[i - 1].slice(1))) === 1).length
+assert.ok(besides < 10, `neighbours are pulled apart (${besides} of 39 still together)`)
+n = new Progress()
+n.add(before)
+assert.deepEqual(buildQueue(n, seenBefore, start + 2 * DAY).due.map((c) => c.key), ['late1', 'late2', ...answeredIn], 'Edit still lists the longest waiting first')
 
 // Your own waits: the buttons say them, later waits grow from them, and nothing goes past the longest.
 const words = (x: Progress, key: string, t: number) => choices(x, key, t).map((c) => c.wait)
@@ -139,6 +181,10 @@ assert.deepEqual(picked([1, 'E', Code.tick]), [0, 1, 2, 3])
 assert.deepEqual(picked([1, 'E', Code.tick], [2, 'E::x', Code.untick]), [1, 2, 3], 'card 1 is still in y')
 assert.deepEqual(picked([1, 'E::x', Code.untick], [2, 'E', Code.tick]), [0, 1, 2, 3])
 assert.deepEqual(picked([1, 'E::x', Code.tick], [2, 'E', Code.untick], [3, 'E::y', Code.tick]), [1, 2])
+// Each card also knows the smallest ticked topic it's in.
+const parts = (...e: Ev[]) => { const x = new Progress(); x.add(e); return [...tickedParts(tree, x)].sort((a, b) => a[0] - b[0]) }
+assert.deepEqual(parts([1, 'E', Code.tick]), [[0, 'E::x'], [1, 'E::x'], [2, 'E::y'], [3, 'E']])
+assert.deepEqual(parts([1, 'E', Code.tick], [2, 'E::x', Code.untick]), [[1, 'E::y'], [2, 'E::y'], [3, 'E']], 'never one that is not ticked')
 
 // Phone and laptop, both offline: any order, and sent twice, gives the same schedule.
 const log: Ev[] = []

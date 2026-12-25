@@ -9,6 +9,7 @@ export type Ev = [t: number, key: string, code: number, ref?: number]
 
 export const NEW_PER_DAY = 20 // until someone picks their own number
 export const NEW_KEY = 'new-per-day'
+export const MIX_KEY = 'mix-topics' // saved as a tick or untick, like a topic: older versions and the server already understand those
 const NEW_TODAY = 'new-today:' // + the number, saved with the skip code: another number of new cards, for that day only
 const UNTIL = 'until:' // + the last study day to skip + ':' + the card, saved with the skip code: postponed for longer than today
 const MISSES = 3, RIGHT_AGAIN = 3
@@ -131,6 +132,9 @@ export class Progress {
     return e && dayOf(e[0]) === dayOf(now) && e[0] > (this.perDay?.[0] || 0) ? Number(e[1].slice(NEW_TODAY.length)) : this.newPerDay
   }
 
+  /** Whether new cards take turns between topics. On until someone turns it off. */
+  get mixing(): boolean { return this.tick(MIX_KEY)?.[2] !== Code.untick }
+
   /** The latest tick or untick of a topic. */
   tick(path: string): Ev | undefined { return this.ticks.get(path) }
 
@@ -169,36 +173,43 @@ export type Queue<T> = {
   waitUntil: number | null
 }
 
-/** `topic` shares the day's new cards out evenly, so a second topic doesn't wait for the first to be finished. `full` is the day as it was before anything was postponed. */
-export function buildQueue<T extends { key: string; topic?: string }>(p: Progress, cards: Iterable<T>, now: number, full = false): Queue<T> {
-  const today = dayOf(now), learning: [number, T][] = [], review: [number, T][] = [], fresh: T[] = [], seen = new Set<string>()
+/** A card's place in the day's shuffle: the same on every device, another one each day. */
+function place(key: string, day: number): number {
+  let h = day
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619)
+  h = Math.imul(h ^ h >>> 15, 2246822507) // without these two, cards of one note would stay side by side
+  h = Math.imul(h ^ h >>> 13, 3266489909)
+  return (h ^ h >>> 16) >>> 0
+}
+
+/** Cards seen before come mixed, the day that has waited longest first: always in the same order, one card would give away the next. New cards take turns between the topics (`part`), in order inside each one, or finish one topic before the next when mixing is off. `full` is the day as it was before anything was postponed. */
+export function buildQueue<T extends { key: string; part?: string }>(p: Progress, cards: Iterable<T>, now: number, full = false): Queue<T> {
+  const today = dayOf(now), learning: [number, T][] = [], review: [number, T][] = [], mixed: [number, T][] = [], fresh: T[] = [], seen = new Set<string>()
   const room = Math.max(0, (full ? p.newPerDay : p.newOn(now)) - p.startedOn(now))
-  const topics = new Map<string, { started: number; cards: T[] }>()
+  const parts = new Map<string, { last: number; cards: T[] }>() // `last`: when it last gave a new card
   for (const c of cards) {
     const s = p.state(c.key)
-    let topic = topics.get(c.topic || '')
-    if (!topic) topics.set(c.topic || '', topic = { started: 0, cards: [] })
-    if (s.paused || (s.skipped >= today && !(full && s.card)) || (!s.card && topic.cards.length >= room)) continue
+    let part = parts.get(c.part || '')
+    if (!part) parts.set(c.part || '', part = { last: 0, cards: [] })
+    if (s.card) part.last = Math.max(part.last, s.answers[0][0])
+    if (s.paused || (s.skipped >= today && !(full && s.card)) || (!s.card && part.cards.length >= room)) continue
     if (seen.has(c.key)) continue // the same card in two decks counts once
     seen.add(c.key)
-    if (!s.card) { topic.cards.push(c); continue }
-    const began = s.answers[0][0]
-    if (began > now - 864e5 && dayOf(began) === today) topic.started++
+    if (!s.card) { part.cards.push(c); continue }
     const due = s.card.due.getTime()
-    if (s.card.state === State.Review) { if (dayOf(due) <= today) review.push([due, c]) }
-    else if (dayOf(due) <= today) learning.push([due, c])
+    const day = dayOf(due)
+    if (day > today) continue
+    if (s.card.state === State.Review) { review.push([due, c]); mixed.push([day * 2 ** 32 + place(c.key, today), c]) }
+    else learning.push([due, c])
   }
-  const open = [...topics.values()].filter((t) => t.cards.length).map((t) => ({ ...t, at: 0 }))
-  while (fresh.length < room) {
-    let least = null
-    for (const t of open) if (t.at < t.cards.length && (!least || t.started + t.at < least.started + least.at)) least = t
-    if (!least) break
-    fresh.push(least.cards[least.at++])
-  }
+  const open = [...parts.values()].filter((t) => t.cards.length)
+  // The one that has waited longest goes first, so with more topics than new cards a day each still gets its turn.
+  const turns = p.mixing ? open.sort((a, b) => a.last - b.last) : [{ cards: open.flatMap((t) => t.cards) }]
+  for (let i = 0; fresh.length < room && turns.some((t) => i < t.cards.length); i++) for (const t of turns) if (i < t.cards.length && fresh.length < room) fresh.push(t.cards[i])
   const soonest = (a: [number, T], b: [number, T]) => a[0] - b[0]
-  learning.sort(soonest); review.sort(soonest)
+  learning.sort(soonest); review.sort(soonest); mixed.sort(soonest)
   const first = learning[0]
-  const line = [...learning.filter(([due]) => due <= now), ...review].map(([, c]) => c).concat(fresh)
+  const line = [...learning.filter(([due]) => due <= now), ...mixed].map(([, c]) => c).concat(fresh)
   const next = line[0] || (first && first[0] <= now + AHEAD ? first[1] : null)
   return { next, then: line[1] || null, left: learning.length + review.length + fresh.length, review: learning.length + review.length, fresh: fresh.length, due: [...learning, ...review].map(([, c]) => c), waitUntil: !next && first ? first[0] : null }
 }
@@ -207,7 +218,7 @@ export function buildQueue<T extends { key: string; topic?: string }>(p: Progres
 export const awayFor = (p: Progress, key: string, now: number) => Math.max(0, p.state(key).skipped - dayOf(now) + 1)
 
 /** What to record so that this many new cards are left today, and each seen-before card comes back in `away` days (not in there: today). */
-export function editToday(p: Progress, cards: { key: string; topic?: string }[], now: number, fresh: number, away: Map<string, number>): [key: string, code: number][] {
+export function editToday(p: Progress, cards: { key: string; part?: string }[], now: number, fresh: number, away: Map<string, number>): [key: string, code: number][] {
   const all = buildQueue(p, cards, now, true), changes: [string, number][] = []
   if (fresh !== buildQueue(p, cards, now).fresh) changes.push([NEW_TODAY + (fresh >= all.fresh ? p.newPerDay : p.startedOn(now) + fresh), Code.skip])
   for (const { key } of all.due) {

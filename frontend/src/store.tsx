@@ -1,7 +1,7 @@
 // Decks on this device, study progress, and sending progress to the server and back.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, API_URL, ApiError, type Session } from './api'
-import { chosenCards } from './chosen'
+import { chosenCards, tickedParts } from './chosen'
 import { idbAddEvents, idbAll, idbClear, idbDeleteMany, idbGet, idbSet } from './db'
 import { cardReady, loadDecks, loadSaved, removeDeck, removePictures, runJob, stillNeeded, type Deck } from './deck/library'
 import type { Step } from './deck/apkg'
@@ -10,7 +10,8 @@ import { SEEN } from './hub'
 import { Plans, type Outline, type PlanEv, type PlanValue } from './plan'
 import { Code, eventId, Progress, type Ev } from './schedule'
 
-export type StudyCard = { key: string; deck: Deck; k: number; topic: string }
+/** `topic` is the organ system; `part` is the smallest ticked topic inside it. */
+export type StudyCard = { key: string; deck: Deck; k: number; topic: string; part: string }
 export type Saving = { id: string; done: number; total: number }
 
 type Store = {
@@ -233,10 +234,10 @@ export function StoreProvider({ session, onSignedOut, children }: { session: Ses
     const cards: StudyCard[] = []
     let waiting = 0
     for (const deck of decks) {
-      const topicOf = new Map<number, string>()
-      for (const t of deck.topics) for (const k of chosenCards([t], progress)) if (!topicOf.has(k)) topicOf.set(k, t.name)
+      const placeOf = new Map<number, { topic: string; part: string }>()
+      for (const t of deck.topics) for (const [k, part] of tickedParts([t], progress)) if (!placeOf.has(k)) placeOf.set(k, { topic: t.name, part })
       for (const k of [...chosen.get(deck.id)!].sort((a, b) => a - b)) {
-        if (cardReady(deck, k)) cards.push({ key: deck.keys[k], deck, k, topic: topicOf.get(k)! })
+        if (cardReady(deck, k)) cards.push({ key: deck.keys[k], deck, k, ...placeOf.get(k)! })
         else waiting++
       }
     }

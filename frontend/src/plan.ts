@@ -238,13 +238,18 @@ export function countdown(exam: number[] | null, today: number): string {
 }
 
 /**
- * New cards a day so that every topic in `block` has been seen after `days`. New cards are shared evenly
+ * New cards a day so that every topic in `block` has been seen after `days`. When mixing, new cards are shared evenly
  * between ticked topics, so by then the others have used up to as many as the block's biggest topic.
+ * Otherwise the topics come one after another, so everything before the block's last one is needed too.
  */
-export function suggestPerDay(unseen: Map<string, number>, block: Set<string>, days: number): number | null {
+export function suggestPerDay(unseen: Map<string, number>, block: Set<string>, days: number, mixing = true): number | null {
   const most = Math.max(0, ...[...block].map((t) => unseen.get(t) || 0))
   if (!most) return null
-  let total = 0
-  for (const n of unseen.values()) total += Math.min(n, most)
+  let total = 0, soFar = 0
+  for (const [topic, n] of unseen) {
+    soFar += n
+    if (mixing) total += Math.min(n, most)
+    else if (n && block.has(topic)) total = soFar
+  }
   return Math.ceil(total / Math.max(1, days))
 }

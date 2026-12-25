@@ -115,6 +115,9 @@ const n = suggestPerDay(unseen, new Set(['A', 'B']), 20)!
 const plays = (perDay: number) => { const left = new Map(unseen); for (let i = 0; i < 20 * perDay; i++) { const open = [...left].filter(([, v]) => v > 0).sort((x, y) => (unseen.get(x[0])! - x[1]) - (unseen.get(y[0])! - y[1])); if (open[0]) left.set(open[0][0], open[0][1] - 1) } return left.get('A')! + left.get('B')! }
 assert.deepEqual([n, plays(n), plays(n - 1) > 0], [12, 0, true])
 assert.equal(suggestPerDay(unseen, new Set(['Z']), 20), null)
+// One topic at a time: everything before the block's last topic comes first, and nothing after it counts.
+const inTurn = (...block: string[]) => suggestPerDay(unseen, new Set(block), 20, false)
+assert.deepEqual([inTurn('A'), inTurn('B'), inTurn('A', 'C'), inTurn('Z')], [5, 7, 27, null])
 assert.deepEqual([countdown(null, 5), countdown([4], 5), countdown([5], 5), countdown([6], 5), countdown([370], 5)], ['', '', 'Exam today. Good luck!', '1 day to the exam', '365 days to the exam'])
 // Pages: up to the next one, shared by topics on the same page. Days get even pages, half days half as many.
 assert.deepEqual(pagesOf(['x (p. 10)', 'y (p. 12)', 'z (p. 12)', 'last (p. 13)', 'no page']), [2, 0.5, 0.5, 1, 1])

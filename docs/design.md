@@ -67,7 +67,8 @@ Endocrine                      23 left
 - Each button shows when the card will return. Those are real first-answer times from the test.
 - A menu on each card has **Pause this card**, **Skip until tomorrow** and **Undo**.
 - **Cards you keep missing** lists cards forgotten 3 times or more, for extra practice. A card leaves once it's right 3 times in a row in the daily cards. Practice never changes when a card comes back.
-- New cards are shared evenly between the ticked topics.
+- **New cards take turns between the ticked topics**, the smallest ones the deck has (one disease, not its whole organ system). Inside a topic they keep the deck's order. The topic that has waited longest goes next, so with more topics than new cards a day each still gets its turn. A switch in **New cards a day** turns this off: then one topic is finished before the next starts. It is on unless you turn it off, and it follows you to your other devices.
+- **Cards seen before come mixed**, in another order each day and the same one on every device, starting with the day that has waited longest. In a fixed order, one card gives away the next. Which cards come, and when, doesn't change. There is no shuffle button: Anki mixes them by itself too. **(my call)**
 - **How a card has been for you** is worked out from your first answer to it on each day:
 
   | Group | Rule |
