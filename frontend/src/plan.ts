@@ -201,26 +201,11 @@ export function replan(items: Item[], start: number, end: number, rest: number[]
   return left.map((i, n) => ['move:' + i.id, [days[n], n]])
 }
 
-/** Puts the chosen topics in a row from `day` on, after `index` of the others there, and the others make room. Every day keeps its number of topics. */
-export function moveTogether(b: Block, chosen: Set<string>, day: number, today: number, rest: number[], index = 0): [key: string, value: number[]][] {
-  const left = b.items.filter((i) => !i.done), group = left.filter((i) => chosen.has(i.id)), others = left.filter((i) => !chosen.has(i.id))
-  if (!group.length) return []
-  // With days missed, the places start from today again, or something would land in the past.
-  const days = left[0].day < today ? spread(left.map((i) => i.pages), today, Math.max(today, b.end), rest) : left.map((i) => i.day)
-  day = Math.max(day, today)
-  if (!days.includes(day)) { // a free day takes over the place of the last chosen topic
-    days[left.lastIndexOf(group[group.length - 1])] = day
-    days.sort((x, y) => x - y)
-  }
-  const before = b.items.filter((i) => i.day === day && !chosen.has(i.id)).slice(0, index).filter((i) => !i.done).length
-  others.splice(Math.min(days.indexOf(day) + before, days.lastIndexOf(day)), 0, ...group) // the first one always lands on the day
-  return others.map((i, n) => ['move:' + i.id, [days[n], n]])
-}
-
-/** One topic to a place in a day, after `index` of the others there, or after them all. */
-export function placeAt(b: Block, id: string, day: number, index = Infinity): [key: string, value: number[]][] {
-  const list = b.items.filter((i) => i.day === day && i.id !== id)
-  list.splice(index, 0, b.items.find((i) => i.id === id)!)
+/** Topics to a place in a day, together: after `index` of the others there, or after them all. Nothing else changes day. */
+export function placeAt(b: Block, ids: Set<string>, day: number, index = Infinity): [key: string, value: number[]][] {
+  const now = b.items.filter((i) => i.day === day), list = now.filter((i) => !ids.has(i.id))
+  list.splice(index, 0, ...b.items.filter((i) => ids.has(i.id)))
+  if (list.length === now.length && list.every((i, n) => i === now[n])) return []
   return list.flatMap((i, n) => (i.day === day && i.at === n ? [] : [['move:' + i.id, [day, n]]]))
 }
 

@@ -93,7 +93,7 @@ export function useDragToDay(onMove: (id: string, day: number, index: number) =>
       delete held.dataset.held
       delete document.body.dataset.dragging
       const id = held.dataset.id!
-      if (save && day && (day !== home || place !== own)) flushSync(() => drop.current(id, Number(day.dataset.day), place))
+      if (save && day && Math.hypot(at.x - from.x, at.y - from.y) >= SLOP) flushSync(() => drop.current(id, Number(day.dataset.day), place))
       // It glides into its place, the new one or back where it was.
       const now = el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
       if (!now) return lifted.remove()

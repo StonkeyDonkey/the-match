@@ -5,7 +5,7 @@ import Mascot from '../components/Mascot'
 import Sheet from '../components/Sheet'
 import { useDragToDay } from '../drag'
 import { matching, type Match } from '../match'
-import { countdown, daysOf, fromIso, HALF, isReview, LAST, LEVELS, moveTogether, placeAt, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, sayDay, shareOut, shareQuestions, status, studyDays, suggest, toIso, weekday, withExtras, workOf, type Block, type Item, type Level } from '../plan'
+import { countdown, daysOf, fromIso, HALF, isReview, LAST, LEVELS, placeAt, QUESTIONS, questionsAtTheEnd, questionsKey, replan, reviewsDue, sayDay, shareOut, shareQuestions, status, studyDays, suggest, toIso, weekday, withExtras, workOf, type Block, type Item, type Level } from '../plan'
 import { Code, dayOf } from '../schedule'
 import { useStore } from '../store'
 
@@ -141,13 +141,13 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
     recordPlan(changes)
     if (picked) setPicked(new Set())
   }
-  const moveAll = (ids: Set<string>, day: number, index?: number) => change(moveTogether(b, ids, day, today, rest, index), `${count(ids.size, 'topic')} moved`)
+  const moveAll = (ids: Set<string>, day: number, index?: number) => change(placeAt(b, ids, day, index), `${count(ids.size, 'topic')} moved`)
   const share = () => change(shareOut(b, picked || new Set(), today, rest), 'Shared out')
   const from = Math.max(today, b.start), pace = (n: number) => Math.round(n / Math.max(1, studyDays(from, b.end, rest)))
   const daily = !left || over ? 0 : b.name === LAST ? Math.round(questionsAtTheEnd(plans, session!.user, outline!.blocks, from, b.end)) : pace(workOf(plans, session!.user, outline!.blocks, b.name, b.level).questions)
   const move = (id: string, day: number, index?: number) => {
     if (picked) return moveAll(new Set(picked).add(id), day, index)
-    recordPlan(placeAt(b, id, day, index))
+    recordPlan(placeAt(b, new Set([id]), day, index))
     setUndo(null)
   }
   const dragging = useDragToDay(move)
@@ -182,7 +182,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
       )}
       </div><div className={picked ? 'days picking' : 'days'} ref={dragging}>
       {left > 0 && <div className="hint">
-        <p className="muted">{picked ? 'Tap the topics you want, then hold one and drag them all. Or share them out: they’ll follow each other from the first one’s day, and the others make room.' : 'To move a topic, hold it and drag it to its new place, in the same day or another. Once they’re in the order you want, tap Share out again to spread them evenly.'}</p>
+        <p className="muted">{picked ? 'Tap the topics you want, then hold one and drag them all to one place. Or tap Share out: they’ll be spread from the first one’s day, and the others make room.' : 'To move a topic, hold it and drag it to its new place, in the same day or another. Once they’re in the order you want, tap Share out again to spread them evenly.'}</p>
         {!picked && left > 1 && !over && <button className="link" onClick={() => setPicked(new Set())}>Select</button>}
       </div>}
       {daysOf(b, today, rest).map(([day, items]) => (
@@ -221,7 +221,7 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           <button className="button wide red" onClick={() => { onBack(); recordPlan([['block:' + b.name, null]]) }}>Remove block</button>
         </Sheet>
       )}
-      {moving === 'picked' ? <Move title={`Move ${count(picked!.size, 'topic')}`} note="They’ll follow each other from this day, and the other topics make room." from={Math.max(today, b.start)} min={today} onClose={() => setMoving(null)} onMove={(day) => { moveAll(picked!, day); setMoving(null) }} />
+      {moving === 'picked' ? <Move title={`Move ${count(picked!.size, 'topic')}`} note="They’ll all go to this day, after the topics already there." from={Math.max(today, b.start)} min={today} onClose={() => setMoving(null)} onMove={(day) => { moveAll(picked!, day); setMoving(null) }} />
         : moving && <Move title="Move topic" note={moving.topic} from={moving.day} onClose={() => setMoving(null)} onMove={(day) => { move(moving.id, day); setMoving(null) }} />}
     </>
   )
