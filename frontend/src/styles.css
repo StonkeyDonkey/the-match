@@ -133,7 +133,7 @@ a.button { display: grid; place-items: center; text-decoration: none; }
 .gap { margin-top: 14px; }
 .empty { padding: 18px; color: var(--muted); }
 /* Moving a topic to another day (drag.ts). */
-.hint { margin: 22px 4px 0; font-size: .9rem; }
+.hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 4px 0; font-size: .9rem; }
 .free { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
 .free .empty { padding: 12px 18px; }
 .list { transition: box-shadow .15s; }
@@ -142,6 +142,15 @@ a.button { display: grid; place-items: center; text-decoration: none; }
 [data-held] { opacity: .3; }
 .lifted { position: fixed; z-index: 30; pointer-events: none; border-radius: 16px; background: var(--raised); box-shadow: 0 14px 40px rgb(0 0 0 / .24); scale: 1.03; transition: scale .2s var(--ease); }
 @starting-style { .lifted { scale: 1; } }
+/* Selecting several topics to move together. */
+.box.square { border-radius: 8px; }
+.topic-line.picked { background: var(--fill); }
+.lifted.picked { background: var(--raised); }
+body[data-dragging] .picking .picked { opacity: .3; }
+.lifted[data-count]:not([data-count='1'])::after { content: attr(data-count); position: absolute; top: -10px; right: -6px; min-width: 28px; padding: 0 8px; border-radius: 99px; background: var(--blue); color: var(--on-blue); font: 700 .95rem/28px var(--round); text-align: center; }
+.picks { position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(var(--bottom) - 6px)); display: flex; align-items: center; gap: 6px; width: min(100vw - 24px, 420px); padding: 6px 10px 6px 22px; border-radius: 999px; background: var(--raised); box-shadow: 0 0 0 .5px var(--line), 0 12px 34px rgb(0 0 0 / .16); }
+.picks strong { flex: 1; }
+@media (max-width: 999px) { body:has(.picks) .tabs { visibility: hidden; } }
 body[data-dragging] * { cursor: grabbing !important; }
 .pill { flex: none; padding: 4px 11px; border-radius: 99px; background: var(--fill); color: var(--blue); font-weight: 600; white-space: nowrap; }
 .pill.late { background: light-dark(#fdeccd, #453008); color: light-dark(#6f4600, #ffd58a); }
@@ -375,6 +384,7 @@ input[type='range'] { width: 100%; height: 44px; margin: 10px 0 6px; accent-colo
   .sheet .stay { --pad: 26px; margin-inline: -26px; padding-inline: 26px; }
   .sheet-head::before { display: none; }
   .toast { left: calc(50% + 116px); bottom: 32px; }
+  .picks { left: calc(50% + 116px); bottom: 28px; }
   .study ~ .toast { left: 50%; }
 
   .study { padding: 22px 32px 26px; }

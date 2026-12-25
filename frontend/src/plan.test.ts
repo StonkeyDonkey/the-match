@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { matching } from './match.ts'
-import { countdown, daysOf, fromIso, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
+import { countdown, daysOf, fromIso, moveTogether, Plans, replan, spread, status, suggestPerDay, toIso, weekday, type PlanEv } from './plan.ts'
 import { dayOf } from './schedule.ts'
 
 const day = fromIso('2027-01-04') // a Monday
@@ -46,6 +46,26 @@ const moved: PlanEv[] = [[20, 'move:Endocrine::b', [day]], [21, 'move:Endocrine:
 assert.deepEqual(shape(day, [], ...moved), [[0, 'ab'], [1, ''], [2, 'c'], [3, ''], [4, 'e'], [5, 'f'], [8, 'd']])
 assert.deepEqual(shape(day + 2, [weekday(day + 3)], ...moved), [[0, 'ab'], [2, 'c'], [4, 'e'], [5, 'f'], [8, 'd']])
 assert.deepEqual(shape(day, [], ...moved, ...done('a', 'b', 'c', 'd', 'e', 'f')).length, 5, 'finished: nothing left to drop')
+
+// Several topics moved together: in a row from the chosen day, the others make room, no day gets fuller.
+const together = (names: string, to: number, today = day, rest: number[] = [], ...e: PlanEv[]) => {
+  const p = make(block, ...e), of = () => p.blocks('1', outline, today)[0]
+  p.add('1', moveTogether(of(), new Set([...names].map((n) => 'Endocrine::' + n)), day + to, today, rest).map(([k, v]) => [60, k, v]))
+  return of().items.map((i) => i.topic + (i.day - day)).join(' ')
+}
+assert.equal(together('df', 0), 'd0 f1 a2 b3 c4 e5', 'up')
+assert.equal(together('ab', 3), 'c0 d1 e2 a3 b4 f5', 'down')
+assert.equal(together('ab', 5), 'c0 d1 e2 f3 a4 b5', 'to the end: the last one lands on it')
+assert.equal(together('a', 3, day, [], [20, 'move:Endocrine::d', [day + 2]]), 'b1 c2 d2 a3 e4 f5', 'to a free day: it lands there')
+assert.equal(together('ef', 2, day + 2, [], ...done('a')), 'a0 e2 f2 b3 c4 d5', 'behind: what is left starts today, done ones stay')
+assert.equal(together('ef', 0, day + 2, [], ...done('a')), 'a0 e2 f2 b3 c4 d5', 'never into the past')
+assert.equal(together('', 3), 'a0 b1 c2 d3 e4 f5')
+{ // The order holds when days are squeezed together and stretched again.
+  const p = make(block), now = () => p.blocks('1', outline, day)[0]
+  p.add('1', moveTogether(now(), new Set(['Endocrine::d', 'Endocrine::f']), day, day, []).map(([k, v]) => [60, k, v]))
+  for (const [t, end] of [[61, day], [62, day + 5]]) p.add('1', replan(now().items, day, end, []).map(([k, v]) => [t, k, v]))
+  assert.equal(now().items.map((i) => i.topic).join(''), 'dfabce')
+}
 
 // Phone and laptop, any order and twice: the newest value wins. People stay apart. Removing works.
 const one: PlanEv[] = [block, [5, 'rest', [5]], [7, 'done:Endocrine::a', [1]]], two: PlanEv[] = [[6, 'rest', [6]], [8, 'done:Endocrine::a', null]]

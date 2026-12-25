@@ -5,7 +5,7 @@ import Mascot from '../components/Mascot'
 import Sheet from '../components/Sheet'
 import { useDragToDay } from '../drag'
 import { matching, type Match } from '../match'
-import { countdown, daysOf, fromIso, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
+import { countdown, daysOf, fromIso, moveTogether, replan, sayDay, spread, status, toIso, weekday, type Block, type Item } from '../plan'
 import { Code, dayOf } from '../schedule'
 import { useStore } from '../store'
 
@@ -86,11 +86,13 @@ export default function Plan() {
   )
 }
 
-function TickRow({ i, note, onTick, drag, children }: { i: Item; note?: string; onTick?: () => void; drag?: boolean; children?: ReactNode }) {
+/** `picked` is given while topics are being selected: the tick then selects. `count` is how many move with this one. */
+function TickRow({ i, note, onTick, drag, picked, count, children }: { i: Item; note?: string; onTick?: () => void; drag?: boolean; picked?: boolean; count?: number; children?: ReactNode }) {
+  const on = picked ?? i.done
   return (
-    <div className="topic-line" data-id={drag ? i.id : undefined}>
-      <button className="tick" role="checkbox" aria-checked={i.done} disabled={!onTick} onClick={onTick}>
-        <span className={i.done ? 'box all' : 'box'}>{i.done && <Icon name="check" size={16} />}</span>
+    <div className={picked ? 'topic-line picked' : 'topic-line'} data-id={drag ? i.id : undefined} data-count={count}>
+      <button className="tick" role="checkbox" aria-checked={on} disabled={!onTick} onClick={onTick}>
+        <span className={`box${on ? ' all' : ''}${picked === undefined ? '' : ' square'}`}>{on && <Icon name="check" size={16} />}</span>
         <span className={i.done ? 'topic-name read' : 'topic-name'}>{i.topic}{note && <small>{note}</small>}</span>
       </button>
       {children}
@@ -101,9 +103,18 @@ function TickRow({ i, note, onTick, drag, children }: { i: Item; note?: string; 
 function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () => void }) {
   const { recordPlan, plans, session, decks, chosen } = useStore()
   const [sheet, setSheet] = useState<'' | 'dates' | 'remove' | 'cards'>('')
-  const [moving, setMoving] = useState<Item | null>(null)
+  const [moving, setMoving] = useState<Item | 'picked' | null>(null)
+  const [picked, setPicked] = useState<Set<string> | null>(null) // null: not selecting
+  const [undo, setUndo] = useState<{ say: string; back: [string, number[] | null][] } | null>(null)
   const rest = plans.rest(session!.user), left = b.items.length - b.done, over = today > b.end && left > 0
-  const move = (id: string, day: number) => recordPlan([['move:' + id, [day]]])
+  const pick = (id: string) => { setPicked((old) => { const p = new Set(old); if (!p.delete(id)) p.add(id); return p }); setUndo(null) }
+  const moveAll = (ids: Set<string>, day: number) => {
+    const changes = moveTogether(b, ids, day, today, rest)
+    if (changes.length) setUndo({ say: `${count(ids.size, 'topic')} moved`, back: changes.map(([key]) => [key, plans.get(session!.user, key)]) })
+    recordPlan(changes)
+    setPicked(new Set())
+  }
+  const move = (id: string, day: number) => (picked ? moveAll(new Set(picked).add(id), day) : recordPlan([['move:' + id, [day, b.items.find((i) => i.id === id)!.at]]]))
   const dragging = useDragToDay(move)
   // Topics of the decks here that seem to belong to this block and aren't all ticked.
   const extra = useMemo(() => decks.flatMap((deck) => matching(deck.name, deck.topics, b.name).filter((m) => m.topic.cards.some((c) => !chosen.get(deck.id)!.has(c))).map((m) => ({ ...m, deck: deck.id }))), [decks, chosen, b.name])
@@ -132,23 +143,35 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           </div>
         </section>
       )}
-      </div><div className="days" ref={dragging}>
-      {left > 0 && <p className="muted hint">To move a topic, hold it and drag it to another day.</p>}
+      </div><div className={picked ? 'days picking' : 'days'} ref={dragging}>
+      {left > 0 && <div className="hint">
+        <p className="muted">{picked ? 'Tap the topics you want, then hold one and drag them all. They’ll follow each other from that day, and the others make room.' : 'To move a topic, hold it and drag it to another day.'}</p>
+        {!picked && left > 1 && !over && <button className="link" onClick={() => setPicked(new Set())}>Select</button>}
+      </div>}
       {daysOf(b, today, rest).map(([day, items]) => (
         <section key={day} data-day={day}>
           <h3>{day === today ? 'Today' : sayDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
           <div className={items.length ? 'list' : 'list free'}>
             {!items.length && <p className="empty">Nothing planned</p>}
             {items.map((i) => (
-              <TickRow key={i.id} i={i} drag={!i.done} onTick={() => recordPlan([['done:' + i.id, i.done ? null : [1]]])}>
-                {!i.done && <button className="expand" aria-label={`Move ${i.topic}`} onClick={() => setMoving(i)}><Icon name="more" size={20} /></button>}
+              <TickRow key={i.id} i={i} drag={!i.done} picked={picked && !i.done ? picked.has(i.id) : undefined} count={picked && !i.done ? picked.size + (picked.has(i.id) ? 0 : 1) : undefined}
+                onTick={!picked ? () => recordPlan([['done:' + i.id, i.done ? null : [1]]]) : i.done ? undefined : () => pick(i.id)}>
+                {!i.done && !picked && <button className="expand" aria-label={`Move ${i.topic}`} onClick={() => setMoving(i)}><Icon name="more" size={20} /></button>}
               </TickRow>
             ))}
           </div>
         </section>
       ))}
       </div></div>
-      <button className="link danger" onClick={() => setSheet('remove')}>Remove this block</button>
+      {!picked && <button className="link danger" onClick={() => setSheet('remove')}>Remove this block</button>}
+      {picked && (
+        <div className="picks">
+          <strong role="status">{undo ? undo.say : `${picked.size} selected`}</strong>
+          {undo ? <button className="button soft" onClick={() => { recordPlan(undo.back); setUndo(null) }}>Undo</button>
+            : <button className="button" disabled={!picked.size} onClick={() => setMoving('picked')}>Move</button>}
+          <button className="link" onClick={() => { setPicked(null); setUndo(null) }}>Done</button>
+        </div>
+      )}
 
       {sheet === 'dates' && <Dates block={b} taken={[]} onClose={() => setSheet('')} onSaved={() => setSheet('')} />}
       {sheet === 'cards' && <Cards found={extra} onClose={() => setSheet('')} />}
@@ -158,7 +181,8 @@ function BlockView({ b, today, onBack }: { b: Block; today: number; onBack: () =
           <button className="button wide red" onClick={() => { onBack(); recordPlan([['block:' + b.name, null]]) }}>Remove block</button>
         </Sheet>
       )}
-      {moving && <Move i={moving} onClose={() => setMoving(null)} onMove={(day) => { move(moving.id, day); setMoving(null) }} />}
+      {moving === 'picked' ? <Move title={`Move ${count(picked!.size, 'topic')}`} note="They’ll follow each other from this day, and the other topics make room." from={Math.max(today, b.start)} min={today} onClose={() => setMoving(null)} onMove={(day) => { moveAll(picked!, day); setMoving(null) }} />
+        : moving && <Move title="Move topic" note={moving.topic} from={moving.day} onClose={() => setMoving(null)} onMove={(day) => { move(moving.id, day); setMoving(null) }} />}
     </>
   )
 }
@@ -167,12 +191,12 @@ function DateField({ label, day, min, onChange }: { label: string; day: number; 
   return <label className="field"><span>{label}</span><input type="date" required value={toIso(day)} min={min === undefined ? undefined : toIso(min)} onChange={(e) => { if (e.target.value) onChange(fromIso(e.target.value)) }} /></label>
 }
 
-function Move({ i, onClose, onMove }: { i: Item; onClose: () => void; onMove: (day: number) => void }) {
-  const [day, setDay] = useState(i.day)
+function Move({ title, note, from, min, onClose, onMove }: { title: string; note: string; from: number; min?: number; onClose: () => void; onMove: (day: number) => void }) {
+  const [day, setDay] = useState(from)
   return (
-    <Sheet title="Move topic" onClose={onClose}>
-      <p className="muted">{i.topic}</p>
-      <DateField label="New day" day={day} onChange={setDay} />
+    <Sheet title={title} onClose={onClose}>
+      <p className="muted">{note}</p>
+      <DateField label="New day" day={day} min={min} onChange={setDay} />
       <button className="button wide" onClick={() => onMove(day)}>Move</button>
     </Sheet>
   )
@@ -195,8 +219,8 @@ function Dates({ block, taken, onClose, onSaved }: { block?: Block; taken: Block
 
   function save() {
     const changes: [string, number[] | null][] = [['block:' + name, [start, end]]]
-    if (block?.done) changes.push(...replan(block.items, from, end, rest))
-    // Nothing done yet: every topic goes back to its own place in the new dates.
+    if (block) changes.push(...replan(block.items, from, end, rest)) // in the order they have now
+    // A block added again starts in the book's order.
     else for (const t of topics) if (plans.get(session!.user, `move:${name}::${t}`)) changes.push([`move:${name}::${t}`, null])
     recordPlan(changes)
     onSaved(name)

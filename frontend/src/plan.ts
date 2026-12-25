@@ -5,7 +5,8 @@ export type PlanEv = [t: number, key: string, value: PlanValue | null]
 /** Numbers for plans and card totals, words for the board (see hub.ts). */
 export type PlanValue = number[] | string[]
 export type Outline = { people: { id: string; name: string }[]; blocks: { name: string; topics: string[] }[] }
-export type Item = { id: string; topic: string; block: string; day: number; done: boolean }
+/** `at` is its place in the block's order: the book's, until topics are moved together or shared out again. */
+export type Item = { id: string; topic: string; block: string; day: number; at: number; done: boolean }
 export type Block = { name: string; start: number; end: number; items: Item[]; done: number; behind: number; ahead: number }
 
 export const toIso = (day: number) => new Date(day * 864e5).toISOString().slice(0, 10)
@@ -41,9 +42,9 @@ export class Plans {
       if (!dates) continue
       const [start, end] = dates, days = spread(topics.length, start, end, this.rest(user))
       const items = topics.map((topic, i) => {
-        const id = name + '::' + topic
-        return { id, topic, block: name, day: this.get(user, 'move:' + id)?.[0] ?? days[i], done: !!this.get(user, 'done:' + id) }
-      }).sort((a, b) => a.day - b.day)
+        const id = name + '::' + topic, moved = this.get(user, 'move:' + id)
+        return { id, topic, block: name, day: moved?.[0] ?? days[i], at: moved?.[1] ?? i, done: !!this.get(user, 'done:' + id) }
+      }).sort((a, b) => a.day - b.day || a.at - b.at)
       out.push({ name, start, end, items, done: items.filter((i) => i.done).length, ...pace(items, today) })
     }
     return out.sort((a, b) => a.start - b.start || a.end - b.end)
@@ -78,7 +79,22 @@ function pace(items: Item[], today: number): { behind: number; ahead: number } {
 /** Gives every unfinished topic a new day, from today (or a later start) to the deadline. */
 export function replan(items: Item[], start: number, end: number, rest: number[]): [key: string, value: number[]][] {
   const left = items.filter((i) => !i.done), days = spread(left.length, start, end, rest)
-  return left.map((i, n) => ['move:' + i.id, [days[n]]])
+  return left.map((i, n) => ['move:' + i.id, [days[n], n]])
+}
+
+/** Puts the chosen topics in a row from `day` on, and the others make room. Every day keeps its number of topics. */
+export function moveTogether(b: Block, chosen: Set<string>, day: number, today: number, rest: number[]): [key: string, value: number[]][] {
+  const left = b.items.filter((i) => !i.done), group = left.filter((i) => chosen.has(i.id)), others = left.filter((i) => !chosen.has(i.id))
+  if (!group.length) return []
+  // With days missed, the places start from today again, or something would land in the past.
+  const days = left[0].day < today ? spread(left.length, today, Math.max(today, b.end), rest) : left.map((i) => i.day)
+  day = Math.max(day, today)
+  if (!days.includes(day)) { // a free day takes over the place of the last chosen topic
+    days[left.lastIndexOf(group[group.length - 1])] = day
+    days.sort((x, y) => x - y)
+  }
+  others.splice(days.indexOf(day), 0, ...group)
+  return others.map((i, n) => ['move:' + i.id, [days[n], n]])
 }
 
 export function status(b: Block, today: number): string {

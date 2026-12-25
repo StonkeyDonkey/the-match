@@ -71,7 +71,8 @@ Endocrine                      23 left
 ### 4. Plan
 - Each person picks First Aid 2026 blocks (6 general subjects, 10 systems) with a start date and a deadline.
 - The app spreads the block's topics across the days, skipping your rest days. You can move any topic: hold it and drag it to another day, or pick a date from its three dots. Free study days are shown too, so there is somewhere to drop it.
-- Changing the dates or rest days shares out what is left again, which also replaces topics you moved by hand. **(my call)**
+- **Select** moves several topics together, for example all of thyroid, then all of adrenal. They follow each other from the day you drop them on, and the others make room, so no day gets more topics than it had. **Undo** puts them back. **(my call)**
+- Changing the dates or rest days shares out what is left again, in the order you gave the topics. **(my call)**
 - You tick topics off. A block shows as on track or "2 days behind".
 - One calendar shows everyone's plan, with a switch for each person.
 - Starting a block offers to tick its matching cards. You confirm the match, which is made by topic name, not page number, because decks cite older editions.
