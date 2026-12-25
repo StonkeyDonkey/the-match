@@ -4,6 +4,6 @@
   "version": "0.1.0",
   "description": "Simple Anki-deck flashcards and a study hub for three",
   "scripts": {
-    "test": "node frontend/src/deck/deck.test.ts && node frontend/src/schedule.test.ts && node frontend/src/plan.test.ts && node frontend/src/hub.test.ts && node backend/tests/webpush.test.js && node backend/tests/router.test.js"
+    "test": "node frontend/src/deck/deck.test.ts && node frontend/src/schedule.test.ts && node frontend/src/stats.test.ts && node frontend/src/plan.test.ts && node frontend/src/hub.test.ts && node backend/tests/webpush.test.js && node backend/tests/router.test.js"
   }
 }

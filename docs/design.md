@@ -65,6 +65,18 @@ Endocrine                      23 left
 - A menu on each card has **Pause this card**, **Skip until tomorrow** and **Undo**.
 - **Cards you keep missing** lists cards forgotten 3 times or more, for extra practice. A card leaves once it's right 3 times in a row in the daily cards. Practice never changes when a card comes back.
 - New cards are shared evenly between the ticked topics.
+- **How a card has been for you** is worked out from your first answer to it on each day:
+
+  | Group | Rule |
+  |---|---|
+  | Easy | Easy on 2 different days, or right 3 days in a row, with no Forgot or Hard since |
+  | Hard | Forgot or Hard on 2 of the last 3 days you saw it, or on the "keep missing" list |
+  | In between | Everything else |
+  | Too early to tell | Seen on only one day |
+
+  Anki's own difficulty score isn't used: one press of Easy already takes it to 0%.
+- Today says how many of the seen-before cards are easy, and can postpone those, to tomorrow or for up to 2 weeks. The Seen before slider postpones easy cards first and hard ones last, because waiting costs an easy card almost nothing.
+- **Your statistics**, opened from Today and seen only by you: your cards by group, how often you remember (first answers on a later day, last 30 days; only Forgot is a miss, as in Anki), what you likely remember now (the sum of each card's FSRS recall chance), the topics with the most hard cards, your mix of buttons this week against last, and the cards of the last and next two weeks. Extra practice isn't recorded, so it isn't counted.
 - No card waits longer than 60 days, so cards keep returning before the exam. **(my call)**
 - The day changes at 4 am, so late-night study counts for the day before. **(my call)**
 

@@ -13,6 +13,7 @@ import { connectPush, disconnectPush } from './push'
 import Hub from './screens/Hub'
 import Login from './screens/Login'
 import Plan from './screens/Plan'
+import Statistics from './screens/Statistics'
 import Study from './screens/Study'
 import Today from './screens/Today'
 import { clearProgress, OWNER, StoreProvider, useStore, type StudyCard } from './store'
@@ -36,7 +37,7 @@ export default function App() {
   return <StoreProvider key={session?.token} session={session} onSignedOut={signedOut}><Shell onSignOut={signedOut} /></StoreProvider>
 }
 
-type Tab = 'today' | 'plan' | 'hub' | 'library'
+type Tab = 'today' | 'plan' | 'hub' | 'library' | 'statistics' // the last one opens from Today
 const TABS: [Tab, string, IconName][] = [['today', 'Today', 'today'], ['plan', 'Plan', 'plan'], ['hub', 'Hub', 'hub'], ['library', 'Library', 'library']]
 
 function Shell({ onSignOut }: { onSignOut: () => void }) {
@@ -70,11 +71,11 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   return (
     <div className="app">
       <main inert={!!studying}>
-        {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onPlan={() => go('plan')} onAccount={() => setAccount(true)} /> : tab === 'plan' ? <Plan /> : tab === 'hub' ? <Hub /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
+        {!studying && (tab === 'today' ? <Today onStudy={(practice) => setStudying(practice || true)} onLibrary={(d) => go('library', d)} onPlan={() => go('plan')} onStatistics={() => go('statistics')} onAccount={() => setAccount(true)} /> : tab === 'statistics' ? <Statistics onBack={() => go('today')} /> : tab === 'plan' ? <Plan /> : tab === 'hub' ? <Hub /> : <Library open={deck} onOpen={(d) => { setDeck(d); scrollTo(0, 0) }} />)}
       </main>
       <nav className="tabs" inert={!!studying}>
         <Title width={150} />
-        {TABS.map(([id, name, icon]) => <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span>{id === 'hub' && tab !== 'hub' && latest.length > 0 && <b className="badge" aria-label={`${latest.length} new`}>{Math.min(latest.length, 99)}</b>}</button>)}
+        {TABS.map(([id, name, icon]) => <button key={id} className={tab === id || (id === 'today' && tab === 'statistics') ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}><Icon name={icon} /><span>{name}</span>{id === 'hub' && tab !== 'hub' && latest.length > 0 && <b className="badge" aria-label={`${latest.length} new`}>{Math.min(latest.length, 99)}</b>}</button>)}
         <button className="me" onClick={() => setAccount(true)}><Face user={session?.user} size={38} /><span>{session?.name || 'Account'}<small>Settings</small></span></button>
       </nav>
       {studying && <Study practice={studying === true ? undefined : studying} onClose={() => setStudying(false)} />}

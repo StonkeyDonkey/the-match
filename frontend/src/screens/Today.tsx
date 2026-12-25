@@ -10,15 +10,16 @@ import Sheet from '../components/Sheet'
 import { awayFor, buildQueue, Code, dayOf, daysToStart, editToday, keepsMissing, misses, NEW_KEY, type Queue } from '../schedule'
 import { matching } from '../match'
 import { countdown, sayDay, status, suggestPerDay } from '../plan'
+import { countFeels, feel, FEELS, FEEL_NAMES } from '../stats'
 import { useStore, type StudyCard } from '../store'
 
 const ios = /iPhone|iPad/.test(navigator.userAgent)
 const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
-export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStudy: (practice?: StudyCard[]) => void; onLibrary: (deck?: string) => void; onPlan: () => void; onAccount: () => void }) {
+export default function Today({ onStudy, onLibrary, onPlan, onStatistics, onAccount }: { onStudy: (practice?: StudyCard[]) => void; onLibrary: (deck?: string) => void; onPlan: () => void; onStatistics: () => void; onAccount: () => void }) {
   const { decks, cards, chosen, waiting, progress, version, saving, unsent, syncProblem, session, plans, outline } = useStore()
   const [now, setNow] = useState(Date.now)
-  const [sheet, setSheet] = useState<'' | 'today' | 'new' | 'missing'>('')
+  const [sheet, setSheet] = useState<'' | 'today' | 'easy' | 'new' | 'missing'>('')
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 20_000), seen = () => setNow(Date.now())
     document.addEventListener('visibilitychange', seen)
@@ -27,7 +28,9 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
   const q = useMemo(() => buildQueue(progress, cards, now), [progress, cards, now, version])
   const full = useMemo(() => buildQueue(progress, cards, now, true), [progress, cards, now, version])
   const postponed = full.left - q.left
+  const feels = useMemo(() => countFeels(progress, q.due), [progress, q])
   const done = useMemo(() => progress.answeredOn(now), [progress, now, version])
+  const started = useMemo(() => progress.answered().length > 0, [progress, version])
 
   // How far along each ticked topic is.
   const topics = useMemo(() => decks.flatMap((deck) => {
@@ -93,6 +96,7 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
             <p className="big">{q.left}</p>
             <p className="big-label">{q.left === 1 ? 'card left today' : 'cards left today'}</p>
             <ul className="kinds"><li><b>{q.fresh}</b> new</li><li><b>{q.review}</b> seen before</li>{postponed > 0 && <li><b>{postponed}</b> postponed</li>}</ul>
+            {feels.early < q.review && <p className="feels">Seen before: {[...FEELS].reverse().filter((f) => feels[f]).map((f) => `${feels[f]} ${FEEL_NAMES[f].toLowerCase()}`).join(' · ')}</p>}
             {done > 0 && <div className="bar" role="img" aria-label={`${Math.round(share * 100)}% done`}><i style={{ transform: `scaleX(${share})` }} /></div>}
             {q.next ? <button className="button light wide" onClick={() => onStudy()}>{done ? 'Continue' : 'Start'}</button>
               : <p className="wait">Next card in {Math.max(1, Math.ceil((q.waitUntil! - now) / 6e4))} min</p>}
@@ -102,6 +106,14 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
             <p>{done ? `You answered ${done} ${done === 1 ? 'card' : 'cards'}. ` : ''}{postponed > 0 ? `${postponed} postponed. ` : ''}{progress.newPerDay && unseen ? 'New cards arrive at 4 am.' : 'See you tomorrow.'}</p>
           </>}
         </section>
+      )}
+
+      {feels.easy > 0 && (
+        <button className="panel row-button" onClick={() => setSheet('easy')}>
+          <Icon name="today" />
+          <span><strong>{Math.round((feels.easy / q.review) * 100)}% of today’s seen-before cards are easy for you</strong><small>Busy day? Postpone {feels.easy === 1 ? 'that one' : `those ${feels.easy}`}</small></span>
+          <Icon name="next" size={18} />
+        </button>
       )}
 
       {waiting > 0 && cards.length > 0 && (
@@ -150,8 +162,14 @@ export default function Today({ onStudy, onLibrary, onPlan, onAccount }: { onStu
           )}
         </section>
       </>}
+      {started && <section className="list extras">
+        <button className="topic-row" onClick={onStatistics}>
+          <span><strong>Your statistics</strong><small>Which cards are easy or hard for you, and how it’s going</small></span>
+          <Icon name="next" size={18} />
+        </button>
+      </section>}
       </div></div>
-      {sheet === 'today' && <EditToday q={q} full={full} onClose={() => setSheet('')} />}
+      {(sheet === 'today' || sheet === 'easy') && <EditToday q={q} full={full} easy={sheet === 'easy'} onClose={() => setSheet('')} />}
       {sheet === 'new' && <NewCards unseen={unseen} started={progress.startedOn(now)} now={now} onClose={() => setSheet('')} />}
       {sheet === 'missing' && missing.length > 0 && (
         <Sheet title="Cards you keep missing" onClose={() => setSheet('')}>
@@ -179,17 +197,26 @@ function finish(unseen: number, perDay: number, started: number, now: number): s
 const WAITS = [1, 2, 3, 7, 14]
 const inDays = (n: number) => (n === 1 ? 'Tomorrow' : n === 7 ? 'In a week' : n === 14 ? 'In 2 weeks' : `In ${n} days`)
 
-function EditToday({ q, full, onClose }: { q: Queue<StudyCard>; full: Queue<StudyCard>; onClose: () => void }) {
+/** `easy` opens it with the easy cards already postponed. */
+function EditToday({ q, full, easy, onClose }: { q: Queue<StudyCard>; full: Queue<StudyCard>; easy: boolean; onClose: () => void }) {
   const { progress, cards, record } = useStore()
   const tell = useDayTotal()
   const [n, setN] = useState(q.fresh)
+  // Hard ones first and easy ones last, so the slider postpones easy cards first.
+  const [line] = useState(() => { const rank = new Map(full.due.map((c) => [c.key, FEELS.indexOf(feel(progress.state(c.key)))])); return [...full.due].sort((a, b) => rank.get(a.key)! - rank.get(b.key)!) })
+  const [easyKeys] = useState(() => line.filter((c) => feel(progress.state(c.key)) === 'easy').map((c) => c.key))
   // Postponed cards and in how many days each comes back. The one put off last is the first the slider brings back.
-  const [away, setAway] = useState(() => new Map(full.due.map((c): [string, number] => [c.key, awayFor(progress, c.key, Date.now())]).filter(([, days]) => days).reverse().sort((a, b) => b[1] - a[1])))
+  const [away, setAway] = useState(() => {
+    const m = new Map(line.map((c): [string, number] => [c.key, awayFor(progress, c.key, Date.now())]).filter(([, days]) => days).reverse().sort((a, b) => b[1] - a[1]))
+    if (easy) for (const key of easyKeys) if (!m.has(key)) m.set(key, 1)
+    return m
+  })
+  const allEasy = easyKeys.length > 0 && easyKeys.every((key) => away.has(key))
   const [list, setList] = useState<StudyCard[] | null>(null)
   const r = full.review - away.size, tomorrow = [...away.values()].every((days) => days === 1)
   const change = (edit: (m: Map<string, number>) => void) => { const m = new Map(away); edit(m); setAway(m) }
   const slide = (to: number) => change((m) => {
-    if (to < r) full.due.filter((c) => !m.has(c.key)).slice(to).reverse().forEach((c) => m.set(c.key, 1))
+    if (to < r) line.filter((c) => !m.has(c.key)).slice(to).reverse().forEach((c) => m.set(c.key, 1))
     else [...m.keys()].reverse().slice(0, to - r).forEach((key) => m.delete(key))
   })
   function save() {
@@ -203,22 +230,33 @@ function EditToday({ q, full, onClose }: { q: Queue<StudyCard>; full: Queue<Stud
       {!list ? <>
       <label className="slide"><span>New <b>{n}</b></span><input type="range" min={0} max={full.fresh} value={n} disabled={!full.fresh} onChange={(e) => setN(Number(e.target.value))} /></label>
       <label className="slide"><span>Seen before <b>{r}</b></span><input type="range" min={0} max={full.review} value={r} disabled={!full.review} onChange={(e) => slide(Number(e.target.value))} /></label>
+      {easyKeys.length > 0 && <div className="easy-ones">
+        <button className="tick" role="checkbox" aria-checked={allEasy} onClick={() => change((m) => easyKeys.forEach((key) => { if (allEasy) m.delete(key); else if (!m.has(key)) m.set(key, 1) }))}>
+          <span className={allEasy ? 'box all' : 'box'}>{allEasy && <Icon name="check" size={16} />}</span>
+          <span>Postpone {easyKeys.length === 1 ? 'the easy one' : `the ${easyKeys.length} easy ones`}</span>
+        </button>
+        {allEasy && <Wait days={away.get(easyKeys[0])!} label="The easy ones come back" onChange={(days) => change((m) => easyKeys.forEach((key) => m.set(key, days)))} />}
+      </div>}
       <p className="muted centre">{away.size ? `${away.size} seen before ${tomorrow ? (away.size === 1 ? 'moves to tomorrow' : 'move to tomorrow') : 'postponed'}. ` : ''}{n < full.fresh ? `${full.fresh - n} new will come another day. ` : ''}{tomorrow ? 'This only changes today.' : ''}</p>
       {full.review > 0 && <button className="link choose" onClick={() => setList([...full.due.filter((c) => away.has(c.key)), ...full.due.filter((c) => !away.has(c.key))])}>Choose specific cards<Icon name="next" size={16} /></button>}
       </> : <>
         <button className="link back" autoFocus onClick={() => setList(null)}><Icon name="back" size={20} />Back</button>
         <p className="muted">Untick a seen-before card to postpone it, then choose when it comes back. {r} today, {away.size} postponed.</p>
-        <CardList cards={list} ticked={(c) => !away.has(c.key)} onAction={(c) => change((m) => { if (!m.delete(c.key)) m.set(c.key, 1) })} side={(c, question) => {
+        <CardList cards={list.map((c) => ({ ...c, note: FEEL_NAMES[feel(progress.state(c.key))] }))} ticked={(c) => !away.has(c.key)} onAction={(c) => change((m) => { if (!m.delete(c.key)) m.set(c.key, 1) })} side={(c, question) => {
           const days = away.get(c.key)
-          return days && <select value={days} aria-label={`Comes back: ${question}`} onChange={(e) => change((m) => m.set(c.key, Number(e.target.value)))}>
-            {WAITS.concat(WAITS.includes(days) ? [] : days).sort((a, b) => a - b).map((d) => <option key={d} value={d}>{inDays(d)}</option>)}
-          </select>
+          return days && <Wait days={days} label={`Comes back: ${question}`} onChange={(to) => change((m) => m.set(c.key, to))} />
         }} />
       </>}
       <div className="stay"><button className="button wide" onClick={save}>Save</button></div>
     </Sheet>
   )
 }
+
+const Wait = ({ days, label, onChange }: { days: number; label: string; onChange: (days: number) => void }) => (
+  <select value={days} aria-label={label} onChange={(e) => onChange(Number(e.target.value))}>
+    {WAITS.concat(WAITS.includes(days) ? [] : days).sort((a, b) => a - b).map((d) => <option key={d} value={d}>{inDays(d)}</option>)}
+  </select>
+)
 
 function NewCards({ unseen, started, now, onClose }: { unseen: number; started: number; now: number; onClose: () => void }) {
   const { progress, record, plans, outline, session, decks, cards } = useStore()

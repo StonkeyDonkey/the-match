@@ -29,7 +29,7 @@ export default function CardList({ cards, action, onAction, ticked, side }: { ca
           {ticked ? (
             <button className="tick" role="checkbox" aria-checked={ticked(c)} onClick={() => onAction!(c)}>
               <span className={ticked(c) ? 'box all' : 'box'}>{ticked(c) && <Icon name="check" size={16} />}</span>
-              <span className="question">{text[c.key] || '…'}</span>
+              <span><span className="question">{text[c.key] || '…'}</span>{c.note && <small>{c.note}</small>}</span>
             </button>
           ) : <span><span className="question">{text[c.key] || '…'}</span>{c.note && <small>{c.note}</small>}</span>}
           {side?.(c, text[c.key] || 'card')}

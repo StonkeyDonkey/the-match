@@ -131,6 +131,9 @@ export class Progress {
   /** The latest tick or untick of a topic. */
   tick(path: string): Ev | undefined { return this.ticks.get(path) }
 
+  /** Every card answered at least once. */
+  answered(): CardState[] { return [...this.events.keys()].map((key) => this.state(key)).filter((s) => s.answers.length) }
+
   /** How many answers were given on the study day of `now`, on any device. */
   answeredOn(now: number): number {
     const day = dayOf(now)
